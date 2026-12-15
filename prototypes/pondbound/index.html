@@ -36,6 +36,8 @@
   #btnFullscreen .fs-exit { display: none; }
   #btnFullscreen.is-fullscreen .fs-enter { display: none; }
   #btnFullscreen.is-fullscreen .fs-exit { display: block; }
+  #fsNote { position: fixed; left: 50%; bottom: calc(var(--edge-b) + 76px); transform: translateX(-50%); z-index: 30; max-width: calc(100vw - 28px); padding: 8px 14px; background: #fff8e6; border: 3px solid #2b2335; border-radius: 14px; box-shadow: 0 3px 0 rgba(43,35,53,0.35); font: 700 13px Georgia, "Times New Roman", serif; color: #2b2335; text-align: center; pointer-events: none; display: none; }
+  #fsNote.show { display: block; }
   body.menu-open #btnMenu, body.settings-open #btnMenu { background: #ffd45c; }
   #optionsPanel { position: absolute; top: calc(var(--edge-t) + 56px); right: var(--edge-r); display: none; flex-direction: column; align-items: center; gap: 8px; padding: 6px; border-radius: 18px; pointer-events: auto; max-height: calc(100dvh - var(--edge-t) - 64px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
   body.menu-open #optionsPanel { display: flex; }
@@ -113,6 +115,7 @@
     <button type="button" class="tbtn backBtn" id="btnBackOptions" aria-label="Back">Back</button>
   </div>
 </div>
+<div id="fsNote" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script>
 'use strict';
@@ -170,29 +173,56 @@ function wantsTouchUI() {
 }
 function isPortrait() { return innerHeight > innerWidth * 1.05; }
 function isLandscapeTouch() { return touchUI && innerWidth > innerHeight; }
-function fullscreenElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement ||
+    document.mozFullScreenElement || document.msFullscreenElement || null;
+}
+function fullscreenRequest() {
+  const el = document.documentElement;
+  return el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen || null;
+}
+function fullscreenExit() {
+  return document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen ||
+    document.mozCancelFullScreen || document.msExitFullscreen || null;
+}
 function enterFullscreen(manual) {
   if (fullscreenElement()) return;
   const el = document.documentElement;
-  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  const req = fullscreenRequest();
   if (!req) return;
+  const unsupported = () => { if (manual) showFsNote('Fullscreen is not supported by this browser — Add to Home Screen for full screen'); };
   try {
     const p = req.call(el, { navigationUI: 'hide' });
-    if (p && typeof p.then === 'function') p.then(() => { fsGame = true; fsManual = !!manual; updateFullscreenButton(); }, () => {});
-    else { fsGame = true; fsManual = !!manual; updateFullscreenButton(); }
-  } catch (e) { /* blocked without a user gesture */ }
+    if (p && typeof p.then === 'function') {
+      p.then(() => { fsGame = true; fsManual = !!manual; updateFullscreenButton(); }, unsupported);
+    } else {
+      setTimeout(() => {
+        if (fullscreenElement()) { fsGame = true; fsManual = !!manual; updateFullscreenButton(); }
+        else unsupported();
+      }, 450);
+    }
+  } catch (e) { unsupported(); }
 }
 function requestGameFullscreen() {
   if (!isLandscapeTouch() || fullscreenElement()) return;
   enterFullscreen(false);
 }
 function exitFullscreenNow() {
-  const ex = document.exitFullscreen || document.webkitExitFullscreen;
+  const ex = fullscreenExit();
   if (!ex) return;
   try {
     const p = ex.call(document);
     if (p && typeof p.catch === 'function') p.catch(() => {});
   } catch (e) { /* ignore */ }
+}
+let fsNoteTimer = null;
+function showFsNote(msg) {
+  const el = document.getElementById('fsNote');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  if (fsNoteTimer) clearTimeout(fsNoteTimer);
+  fsNoteTimer = setTimeout(() => el.classList.remove('show'), 2600);
 }
 function exitGameFullscreen() {
   if (!fsGame || !fullscreenElement()) return;
@@ -212,9 +242,12 @@ function toggleFullscreenButton() {
     fsGame = false;
     fsManual = false;
     exitFullscreenNow();
-  } else {
+  } else if (fullscreenRequest()) {
     fsDismissed = false;
     enterFullscreen(true);
+  } else {
+    const standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    showFsNote(standalone ? 'Already full screen' : 'Fullscreen is not supported by this browser — Add to Home Screen for full screen');
   }
   updateFullscreenButton();
 }
@@ -241,8 +274,9 @@ function syncFullscreen() {
   wasLandscape = land;
 }
 if (document.addEventListener) {
-  document.addEventListener('fullscreenchange', onFullscreenChange);
-  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+  for (const evName of ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange']) {
+    document.addEventListener(evName, onFullscreenChange);
+  }
 }
 let hudReserve = 0;
 function layoutCols() {
@@ -1943,8 +1977,6 @@ function bindTouchControls() {
     e.preventDefault(); startAudio(); setMuted(!muted);
   }, { passive: false });
   const fsBtn = document.getElementById('btnFullscreen');
-  const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-  if (!fsSupported) document.getElementById('fsWrap').style.display = 'none';
   fsBtn.addEventListener('pointerdown', e => {
     e.preventDefault(); startAudio();
     if (e.isTrusted) toggleFullscreenButton();
