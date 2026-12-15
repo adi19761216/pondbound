@@ -1,0 +1,129 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/159.0.0.0"
+time: "2026-12-15 17:23:22"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Look: Bright hand-drawn picture-book cartoon, top-down 2D — a living pop-up diorama of a country road. Mood: vivid and inviting, gentle weather in the air. Each season repaints the whole scene: spring = fresh mint greens, blossom pink, drifting cherry petals; summer = sunlit emerald and warm gold, pale heat shimmer, fireflies; autumn = burnt orange, amber, russet, tumbling golden leaves; winter = blue-white snow, slate-lavender roads with slush edges, soft falling snow. Shapes: round, soft, slightly wobbly hand-inked shapes with one dark-ink outline weight — a squashy frog with big glossy eyes, chunky cheerful vehicles (round cars, boxy vans, long trucks, friendly buses, zippy motorbikes), each kind its own silhouette. Values: the frog is the brightest saturated green on screen; vehicles carry strong colour chips; asphalt stays in a calm dark value band so lanes read instantly. Palette roles: player = vivid lime/emerald; threat = red, mustard, teal, cream vehicles on blue-slate asphalt; ground = seasonal greens and earth; accent = warm cream UI with ink outlines. Detail on faces, foliage, roadside props (trees, bushes, flowers, lamp posts, puddles, snowdrifts) and weather particles; kept quiet behind the lanes. Soft flat shading with a subtle paper grain. Signature: the season crossfade — the live world melts from petals to snowfall while you play. Every figure drawn, no emoji, no plain circles. *(provisional)*"
+  - id: L2
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "References: Frogger (the lane-crossing verb, escalating lanes), Crossy Road (chunky readable silhouettes, one-key hop clarity), picture-book seasonal dioramas (the living world). Original game: no Frogger or Crossy Road characters, art or UI. *(guessed)*"
+  - id: L3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "View: 2D · Camera: static top-down, one screen that fits the window."
+  - id: F1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Single-screen living 2D diorama: frog on the bottom bank, two-way multilane roads with grassy medians, far-bank goal; every figure drawn"
+  - id: F2
+    result: pass
+    evidence: "index.html:548"
+    item: "Hop controls: arrow keys/WASD one tile, buffered early presses, fair inset hitbox, squash-and-stretch hop"
+  - id: F3
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Traffic: 5 vehicle kinds (car, van, truck, bus, motorbike) with distinct silhouettes, speeds and lengths; lanes alternate direction; gaps always remain crossable"
+  - id: F4
+    result: pass
+    evidence: "evidence/title.png"
+    item: "Three difficulty levels — Easy / Normal / Hard — setting traffic speed, gap density and lives (5 / 3 / 2)"
+  - id: F5
+    result: pass
+    evidence: "evidence/title.png"
+    item: "Four seasons — winter, spring, summer, autumn — switchable on the title screen and at any moment during play (keys 1–4 + on-screen swatches), repainting palette, props and weather with a smooth crossfade"
+  - id: F6
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Lives and game over: frog-icon lives, brief safe moment after respawn, extra life at a score threshold, one-key restart, best score saved and called out on game over"
+  - id: F7
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Score and escalation: close-call bonus pops, combo multiplier, level number on screen, crossings faster and busier with new lane patterns under a fair speed cap"
+  - id: S1
+    result: pass
+    evidence: "evidence/title.png"
+    item: "difficulty levels · in the slice *(guessed)*"
+  - id: S2
+    result: pass
+    evidence: "evidence/title.png"
+    item: "season switching (winter, spring, summer, autumn) · in the slice *(guessed)*"
+  - id: M1
+    result: pass
+    evidence: "evidence/title.png"
+    item: "The title card is a live pond-side diorama: the frog idles on the bottom bank, traffic rolls past, and the four season names sit as painted swatches beside Easy / Normal / Hard."
+  - id: M2
+    result: pass
+    evidence: "index.html:1360"
+    item: "One key starts the run."
+  - id: M3
+    result: pass
+    evidence: "index.html:636"
+    item: "The first lanes are two-way with wide, friendly gaps — the frog hops up with a little squash on each landing, and a first crossing lands in the far bank with a score pop and a rainbow of petals if it's spring."
+  - id: M4
+    result: pass
+    evidence: "index.html:267"
+    item: "Level 2 rebuilds the roads a touch faster; the player discovers the season keys turn the whole world around them mid-hop."
+  - id: M5
+    result: pass
+    evidence: "index.html:626"
+    item: "The hook pays off when they skim the bumper of a passing van and a golden \"CLOSE CALL +25\" pops over the lane — the game has shown them how to chase points, and that the world is theirs to repaint."
+  - id: M6
+    result: not_run
+    mark: not assessed
+    why: "Stray *(provisional)* marker line from the brief template; carries no game requirement"
+    item: "*(provisional)*"
+  - id: C1
+    result: pass
+    evidence: "index.html:270"
+    item: "Nothing harms the frog in the first lane; the real first trouble arrives around a minute in, on level 3–4, when trucks enter and gaps tighten."
+  - id: C2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "A collision costs one life (three on Normal, five on Easy, two on Hard), pops a puff, and sets the frog safe on the bottom bank again; at zero lives the run ends, the score is compared to the saved best, and one key starts over."
+  - id: C3
+    result: pass
+    evidence: "index.html:270"
+    item: "Later crossings introduce faster express lanes, medians to rest on, and denser traffic, ramping smoothly and capping so the lanes always keep a fair gap."
+  - id: C4
+    result: not_run
+    mark: not assessed
+    why: "Stray *(provisional)* marker line from the brief template; carries no game requirement"
+    item: "*(provisional)*"
+measures:
+  - id: step-time
+    value: 0.900
+    unit: ms
+    by: browser
+    detail: "mean 0.014 ms, slowest 0.900 ms, 280 steps"

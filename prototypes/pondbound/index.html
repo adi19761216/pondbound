@@ -1,0 +1,1453 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: Is hopping a frog across rising two-way traffic, with a living four-season world you can repaint at any moment, fun enough to hold a player for several minutes straight? -->
+<!-- Date: 2026-12-15 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pondbound</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script src="config.js"></script>
+<script>
+'use strict';
+// The one-shot's starter: only what the checks read. Keep the fixed step, the clock hook,
+// window.game and the play and figures scenes. Everything else is the game's own.
+
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
+const W = 1280, H = 720;        // logical size
+const PIXEL = false;
+const FONT = 'Georgia, "Times New Roman", serif';
+const TITLE = 'Pondbound';
+const CONTROLS = ['Arrows / WASD: hop one tile', '1–4: change season', 'P: pause', 'M: mute'];
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+const CHEAP = params.get('render') === 'cheap';
+let seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+let wseed = 4242;
+function wrng() { // visual-only random (weather, puffs), isolated from gameplay rng
+  wseed = (wseed + 0x6D2B79F5) | 0;
+  let t = Math.imul(wseed ^ (wseed >>> 15), wseed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+function hashRand(s) { // local deterministic random for scenery, never consumes rng()
+  s = (s * 2654435761) >>> 0;
+  return function () {
+    s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const events = []; // window.game.events
+
+// ---- Screen ---------------------------------------------------------------------------
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+function fit() {
+  const k = Math.min(innerWidth / W, innerHeight / H);
+  const s = PIXEL ? Math.max(1, Math.floor(k)) : k;
+  const r = PIXEL ? 1 : s * (devicePixelRatio || 1);
+  canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
+  canvas.style.width = Math.round(W * s) + 'px'; canvas.style.height = Math.round(H * s) + 'px';
+  canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
+  canvas.style.imageRendering = PIXEL ? 'pixelated' : 'auto';
+  ctx.setTransform(r, 0, 0, r, 0, 0); ctx.imageSmoothingEnabled = !PIXEL;
+}
+addEventListener('resize', fit); fit();
+function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
+function text(s, x, y, size, c, align = 'center') {
+  ctx.fillStyle = c; ctx.font = `600 ${size}px ${FONT}`; ctx.textAlign = align;
+  ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
+}
+function inkText(s, x, y, size, fill, align = 'center', stroke = INK, lw = 0) {
+  ctx.font = `700 ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  if (stroke && lw > 0) { ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = fill; ctx.fillText(s, x, y);
+}
+function rr(x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function inkFill(fill, lw) {
+  ctx.fillStyle = fill; ctx.fill();
+  if (lw) { ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = INK; ctx.stroke(); }
+}
+function blobPath(cx, cy, rx, ry, wob = 0.08, sv = 0) {
+  ctx.beginPath();
+  const n = 10;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const k = 1 + Math.sin(a * 3 + sv) * wob + Math.sin(a * 5 + sv * 2.3) * wob * 0.5;
+    const x = cx + Math.cos(a) * rx * k, y = cy + Math.sin(a) * ry * k;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+// ---- Input -----------------------------------------------------------------------------
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code);
+let clickables = [];
+addEventListener('keydown', e => {
+  startAudio();
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+addEventListener('pointerdown', e => {
+  startAudio();
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width) return;
+  const x = (e.clientX - rect.left) * (W / rect.width);
+  const y = (e.clientY - rect.top) * (H / rect.height);
+  for (const c of clickables) {
+    if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) { c.fn(); break; }
+  }
+});
+addEventListener('blur', () => down.clear());
+
+// ---- Audio ---------------------------------------------------------------------------
+let audio = null, muted = false;
+function startAudio() {
+  if (!audio) {
+    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)();
+    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
+    out.connect(ac.destination); audio = { ac, out };
+  }
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+}
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
+addEventListener('tune', () => setMuted(muted));
+function tone(freq, dur, type = 'square', vol = 0.3, delay = 0) {
+  if (!audio || muted) return;
+  const t = audio.ac.currentTime + delay, o = audio.ac.createOscillator(), g = audio.ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
+}
+function sfxHop() { tone(430, 0.07, 'triangle', 0.16); }
+function sfxClose() { tone(988, 0.09, 'sine', 0.2); tone(1318, 0.1, 'sine', 0.14, 0.05); }
+function sfxDeath() { tone(140, 0.28, 'sawtooth', 0.26); tone(90, 0.34, 'triangle', 0.22, 0.06); }
+function sfxCross() { tone(523, 0.1, 'triangle', 0.2); tone(659, 0.12, 'triangle', 0.18, 0.08); tone(784, 0.16, 'triangle', 0.16, 0.16); }
+function sfxLife() { tone(784, 0.1, 'sine', 0.22); tone(1046, 0.14, 'sine', 0.18, 0.08); }
+function sfxSeason() { tone(330, 0.14, 'sine', 0.16); tone(440, 0.18, 'sine', 0.12, 0.05); }
+
+// ---- Geometry & world constants -------------------------------------------------------
+const HUD_H = 60, ROW_H = 60, COL_W = 80, COLS = 16;
+const TOP_ROW = 0, BOTTOM_ROW = 10, VERGE_ROW = 9, START_COL = 7, ROAD_ROWS = 8;
+const rowY = r => HUD_H + r * ROW_H;
+const rowCenterY = r => HUD_H + r * ROW_H + ROW_H / 2;
+const colX = c => c * COL_W + COL_W / 2;
+const INK = '#2b2335';
+const PAPER = '#fbf0d2', PAPER_DARK = '#e2cc9c';
+const SEASON_KEYS = ['spring', 'summer', 'autumn', 'winter'];
+const SEASON_CHIP = { spring: '#ffc9dc', summer: '#ffe57a', autumn: '#f6a95c', winter: '#cfe4ff' };
+
+// ---- Palettes --------------------------------------------------------------------------
+const PALETTES = {
+  spring: {
+    ink: INK, paper: PAPER, paperWarm: PAPER_DARK,
+    grass: '#8fd36a', grassDark: '#67b05a', grassLight: '#bdeb8e', blade: '#4e9a4e',
+    road: '#59617a', roadLight: '#6e7690', roadDash: '#f7e9c2', roadEdge: '#3d4357',
+    pond: '#7bd2e2', pondDark: '#49a8c5', pondLight: '#c3f1f6',
+    tree: '#6dc66b', treeDark: '#4a9f57', treeLight: '#a3e490', trunk: '#8d5c3f',
+    bush: '#57af5e', flower: '#ff9ec2', flower2: '#fff2b0',
+    leaf: '#ffb3d1', weather: '#ffd0e0', weather2: '#ff9ec2', glow: '#fff6c9',
+  },
+  summer: {
+    ink: INK, paper: PAPER, paperWarm: PAPER_DARK,
+    grass: '#66c65c', grassDark: '#3f9c4c', grassLight: '#a0e274', blade: '#2f8440',
+    road: '#555c72', roadLight: '#6b7389', roadDash: '#f9ecc7', roadEdge: '#393f52',
+    pond: '#52c6e2', pondDark: '#2a9dc2', pondLight: '#b7f0f9',
+    tree: '#2f9554', treeDark: '#1f7246', treeLight: '#66c46c', trunk: '#8a573a',
+    bush: '#359a52', flower: '#ffd34d', flower2: '#ff8f4a',
+    leaf: '#7bc95b', weather: '#ffe66d', weather2: '#c8ff8a', glow: '#fff2a8',
+  },
+  autumn: {
+    ink: INK, paper: PAPER, paperWarm: PAPER_DARK,
+    grass: '#cfa955', grassDark: '#a67c3a', grassLight: '#e7c97a', blade: '#8b6a2c',
+    road: '#57515e', roadLight: '#6d6777', roadDash: '#fbebc2', roadEdge: '#3c3743',
+    pond: '#63aec0', pondDark: '#3d8ca3', pondLight: '#b8e3ec',
+    tree: '#d97a2f', treeDark: '#b25424', treeLight: '#f0a94a', trunk: '#7c4c33',
+    bush: '#b06a2f', flower: '#ffb347', flower2: '#e85d3a',
+    leaf: '#e8822f', weather: '#f29a3c', weather2: '#c85a26', glow: '#ffe0a3',
+  },
+  winter: {
+    ink: INK, paper: PAPER, paperWarm: PAPER_DARK,
+    grass: '#eef3fb', grassDark: '#c6d5ee', grassLight: '#ffffff', blade: '#a9bfdf',
+    road: '#6f7290', roadLight: '#8589a6', roadDash: '#f4f6fb', roadEdge: '#4a4d68',
+    pond: '#bcdcf0', pondDark: '#8fb9d8', pondLight: '#eef8ff',
+    tree: '#8fa8c8', treeDark: '#6c85a8', treeLight: '#d8e6f5', trunk: '#6f5248',
+    bush: '#93abc9', flower: '#c9d8ee', flower2: '#ffffff',
+    leaf: '#ffffff', weather: '#ffffff', weather2: '#dbe9f7', glow: '#fff8d6',
+  },
+};
+function hexToRgb(h) {
+  if (h[0] !== '#') { const m = h.match(/\d+/g); return [+m[0], +m[1], +m[2]]; }
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+}
+function mixHex(a, b, t) {
+  const A = hexToRgb(a), B = hexToRgb(b);
+  const r = Math.round(A[0] + (B[0] - A[0]) * t), g = Math.round(A[1] + (B[1] - A[1]) * t), bl = Math.round(A[2] + (B[2] - A[2]) * t);
+  return `rgb(${r},${g},${bl})`;
+}
+function mixPalettes(a, b, t) {
+  const o = {};
+  for (const k in a) o[k] = mixHex(a[k], b[k], t);
+  return o;
+}
+function smooth(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+function paletteOf(g) {
+  if (g.fade >= 1 || g.prevSeason === g.season) return PALETTES[g.season];
+  return mixPalettes(PALETTES[g.prevSeason], PALETTES[g.season], smooth(g.fade));
+}
+
+// ---- Vehicles --------------------------------------------------------------------------
+const VEHICLES = {
+  car: { len: 68, w: 38, label: 'Car' },
+  van: { len: 82, w: 42, label: 'Van' },
+  truck: { len: 126, w: 44, label: 'Truck' },
+  bus: { len: 108, w: 44, label: 'Bus' },
+  motorbike: { len: 44, w: 24, label: 'Motorbike' },
+};
+const VEHICLE_COLORS = {
+  car: ['#e2574c', '#e8b13c', '#3fa9a0', '#f3e2c0', '#e8834a', '#7d8fd6'],
+  van: ['#6fae6a', '#d98a4a', '#8a9bd8', '#e2c96a'],
+  truck: ['#d96a4a', '#5f8fd0', '#d9b04a'],
+  bus: ['#e8c34a', '#79c0a8', '#e07a6a'],
+  motorbike: ['#c94f4f', '#4fa3c9', '#d99a3a', '#8e6fd0'],
+};
+function pickColor(kind) {
+  const arr = VEHICLE_COLORS[kind];
+  return arr[Math.floor(rng() * arr.length) % arr.length];
+}
+
+// ---- Best score ------------------------------------------------------------------------
+function loadBest() { try { return Number(localStorage.getItem('pondbound.best.v1')) || 0; } catch (e) { return 0; } }
+function saveBest(v) { try { localStorage.setItem('pondbound.best.v1', String(v)); } catch (e) { /* private mode */ } }
+
+// ---- Traffic maths ---------------------------------------------------------------------
+function diffParams(diff) {
+  if (diff === 'easy') return { speed: tune.easySpeed, gap: tune.easyGap };
+  if (diff === 'hard') return { speed: tune.hardSpeed, gap: tune.hardGap };
+  return { speed: tune.normalSpeed, gap: tune.normalGap };
+}
+function livesFor(diff) {
+  const v = diff === 'easy' ? tune.easyLives : diff === 'hard' ? tune.hardLives : tune.normalLives;
+  return Math.max(1, Math.round(v));
+}
+function levelSpeedMult(level) { return Math.min(tune.speedCap, 1 + tune.speedRamp * (level - 1)); }
+function laneSpeed(lane, g) { return lane.baseSpeed * diffParams(g.difficulty).speed * levelSpeedMult(g.level); }
+function gapFor(level, diff) {
+  return diffParams(diff).gap * Math.max(tune.gapMinFactor, 1 - tune.gapRamp * (level - 1));
+}
+function multiplier(g) { return Math.min(tune.chainMaxMult, 1 + g.chain * tune.chainBonus); }
+
+// ---- World generation ------------------------------------------------------------------
+function genLanes(level, diff) {
+  const n = Math.round(tune.lanesBase + Math.floor((level - 1) * tune.lanesGrowth));
+  const lanesN = Math.max(3, Math.min(7, Math.round(tune.lanesMax), n));
+  const lower = Math.max(1, Math.floor(lanesN / 2));
+  const upper = lanesN - lower;
+  const tokens = [];
+  for (let i = 0; i < lower; i++) tokens.push({ type: 'lane', dir: 1 });
+  tokens.push({ type: 'median' });
+  for (let i = 0; i < upper; i++) tokens.push({ type: 'lane', dir: -1 });
+  const extra = ROAD_ROWS - tokens.length;
+  for (let i = 0; i < extra; i++) {
+    const pos = Math.floor(rng() * (tokens.length + 1));
+    tokens.splice(pos, 0, { type: 'median' });
+  }
+  const allowed = ['car', 'motorbike'];
+  if (level >= tune.vanLevel) allowed.push('van');
+  if (level >= tune.truckLevel) allowed.push('truck');
+  if (level >= tune.busLevel) allowed.push('bus');
+  const pool = allowed.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1)); const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  const minGap = gapFor(level, diff);
+  const lanes = [];
+  let li = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok.type !== 'lane') continue;
+    const row = ROAD_ROWS - i; // bottom token is row 8, top is row 1
+    const kind = pool[li % pool.length];
+    li++;
+    const baseSpeed = tune.laneSpeedMin + rng() * Math.max(0, tune.laneSpeedMax - tune.laneSpeedMin);
+    const lane = { row, dir: tok.dir, kind, baseSpeed, vehicles: [], specks: [] };
+    const sr = hashRand(row * 311 + level * 97 + 7);
+    for (let s = 0; s < 26; s++) lane.specks.push({ x: sr() * W, y: (sr() - 0.5) * 46, r: 0.8 + sr() * 2.2, a: 0.05 + sr() * 0.08 });
+    fillLane(lane, minGap);
+    lanes.push(lane);
+  }
+  return lanes;
+}
+function fillLane(lane, minGap) {
+  const spec = VEHICLES[lane.kind];
+  const gap = () => minGap * (1 + rng() * tune.gapExtra);
+  if (lane.dir > 0) {
+    let x = 8 + rng() * minGap * 0.5;
+    while (x < W) {
+      lane.vehicles.push({ x, len: spec.len, w: spec.w, kind: lane.kind, color: pickColor(lane.kind), nearDone: false });
+      x += spec.len + gap();
+    }
+  } else {
+    let x = W - 8 - rng() * minGap * 0.5;
+    while (x > -spec.len) {
+      lane.vehicles.push({ x: x - spec.len, len: spec.len, w: spec.w, kind: lane.kind, color: pickColor(lane.kind), nearDone: false });
+      x -= spec.len + gap();
+    }
+  }
+}
+function genProps(lanes, level) {
+  const laneRows = new Set(lanes.map(l => l.row));
+  const props = [];
+  const rand = hashRand(level * 7919 + 17);
+  const tufts = (row, count) => {
+    for (let i = 0; i < count; i++) props.push({ kind: 'tuft', x: rand() * W, y: rowCenterY(row) + (rand() - 0.5) * 40, s: 0.7 + rand() * 0.6 });
+  };
+  tufts(10, 22); tufts(9, 16); tufts(0, 8);
+  for (let r = 1; r <= ROAD_ROWS; r++) {
+    if (laneRows.has(r)) continue;
+    tufts(r, 7);
+    const n = 2 + Math.floor(rand() * 2);
+    for (let i = 0; i < n; i++) {
+      const x = 40 + rand() * (W - 80);
+      const y = rowCenterY(r) + (rand() - 0.5) * 12;
+      const pick = rand();
+      if (pick < 0.42) props.push({ kind: 'flower', x, y, s: 0.8 + rand() * 0.4, v: Math.floor(rand() * 3) });
+      else if (pick < 0.7) props.push({ kind: 'bush', x, y, s: 0.55 + rand() * 0.3 });
+      else if (pick < 0.85) props.push({ kind: 'rock', x, y, s: 0.6 + rand() * 0.5 });
+      else props.push({ kind: 'tree', x, y: y - 4, s: 0.6 + rand() * 0.2 });
+    }
+  }
+  for (const x of [70, 140, 212, 1070, 1140, 1210]) props.push({ kind: 'tree', x: x + (rand() - 0.5) * 16, y: rowCenterY(0) - 8, s: 0.72 + rand() * 0.22 });
+  for (let x = 110; x < W - 90; x += 90 + rand() * 60) props.push({ kind: 'reed', x, y: rowCenterY(0) + 14, s: 0.8 + rand() * 0.35 });
+  for (const x of [64, 136, 1144, 1216]) props.push({ kind: 'tree', x: x + (rand() - 0.5) * 12, y: rowCenterY(10) + 2, s: 0.8 + rand() * 0.25 });
+  for (let i = 0; i < 14; i++) {
+    const x = rand() < 0.5 ? 30 + rand() * 330 : W - 30 - rand() * 330;
+    const y = rowCenterY(9) + (rand() - 0.5) * 34;
+    if (rand() < 0.55) props.push({ kind: 'flower', x, y, s: 0.8 + rand() * 0.4, v: Math.floor(rand() * 3) });
+    else props.push({ kind: 'bush', x, y, s: 0.55 + rand() * 0.35 });
+  }
+  props.push({ kind: 'lamp', x: 250, y: rowCenterY(9) - 2, s: 0.9 });
+  props.push({ kind: 'lamp', x: W - 250, y: rowCenterY(9) - 2, s: 0.9 });
+  return props;
+}
+
+// ---- Game state ------------------------------------------------------------------------
+function newFrog() {
+  return {
+    col: START_COL, row: BOTTOM_ROW, x: colX(START_COL), y: rowCenterY(BOTTOM_ROW),
+    hop: null, queue: [], dir: 'up', angle: 0, targetAngle: 0, squash: 0, safe: 0,
+  };
+}
+function makeRun(diff, season) {
+  wseed = 4242;
+  const st = {
+    t: 0, score: 0, gained: '', best: loadBest(), lives: livesFor(diff),
+    difficulty: diff, level: 1, crossings: 0,
+    season, prevSeason: season, fade: 1,
+    chain: 0, chainTimer: 0,
+    frog: newFrog(), lanes: [], props: [], popups: [], puffs: [], weather: [], confetti: [],
+    nextExtra: tune.extraLifeStep, dead: false, newBest: false,
+  };
+  st.lanes = genLanes(st.level, st.difficulty);
+  st.props = genProps(st.lanes, st.level);
+  seedWeather(st);
+  return st;
+}
+let titleDifficulty = 'normal', titleSeason = 'spring';
+let attract = null;
+
+function reset() {
+  seed = Number(params.get('seed')) || CONFIG.seed;
+  state = makeRun(titleDifficulty, titleSeason);
+}
+function makeAttract() {
+  wseed = 7777;
+  const g = makeRun(titleDifficulty, titleSeason);
+  g.level = 4;
+  g.lanes = genLanes(4, titleDifficulty);
+  g.props = genProps(g.lanes, 4);
+  g.weather = [];
+  seedWeather(g);
+  g.frog = newFrog();
+  return g;
+}
+function goTitle() { attract = makeAttract(); scene = 'title'; }
+function cycleDifficulty(d) {
+  const order = ['easy', 'normal', 'hard'];
+  let i = order.indexOf(titleDifficulty);
+  i = (i + d + order.length) % order.length;
+  titleDifficulty = order[i];
+  if (attract) attract.difficulty = titleDifficulty;
+  sfxHop();
+}
+function changeSeason(g, s) {
+  if (SEASON_KEYS.indexOf(s) < 0 || g.season === s) return;
+  g.prevSeason = g.season;
+  g.season = s;
+  g.fade = 0;
+  titleSeason = s;
+  sfxSeason();
+  events.push({ type: 'season', season: s });
+}
+
+// ---- Weather ---------------------------------------------------------------------------
+function seedWeather(g) {
+  g.weather = [];
+  const n = Math.max(0, Math.round(tune.weatherCount));
+  for (let i = 0; i < n; i++) spawnParticle(g, g.season, true);
+}
+function spawnParticle(g, season, initial) {
+  const p = {
+    season, x: wrng() * W, y: initial ? wrng() * H : -12,
+    vx: 0, vy: 0, size: 5, rot: wrng() * 6.28, vr: 0, sway: 0, phase: wrng() * 6.28, alpha: 0.9,
+  };
+  if (season === 'spring') {
+    p.vx = 14 + wrng() * 38; p.vy = 26 + wrng() * 30; p.sway = 18 + wrng() * 14;
+    p.size = 4.5 + wrng() * 3.5; p.vr = (wrng() - 0.5) * 2.6;
+  } else if (season === 'summer') {
+    p.vx = (wrng() - 0.5) * 16; p.vy = -6 - wrng() * 12; p.sway = 12 + wrng() * 10;
+    p.size = 2.2 + wrng() * 2.2; p.alpha = 0.85;
+    if (initial) p.y = 90 + wrng() * (H - 150);
+  } else if (season === 'autumn') {
+    p.vx = -22 + wrng() * 44; p.vy = 32 + wrng() * 38; p.sway = 22 + wrng() * 16;
+    p.size = 5.5 + wrng() * 4; p.vr = (wrng() - 0.5) * 4;
+  } else {
+    p.vx = -8 + wrng() * 16; p.vy = 22 + wrng() * 34; p.sway = 14 + wrng() * 12;
+    p.size = 2 + wrng() * 2.6;
+  }
+  g.weather.push(p);
+}
+function updateWeather(g, dt) {
+  for (let i = g.weather.length - 1; i >= 0; i--) {
+    const p = g.weather[i];
+    if (p.season !== g.season) {
+      p.alpha -= dt * 1.8;
+      if (p.alpha <= 0) { g.weather.splice(i, 1); continue; }
+    }
+    p.x += (p.vx + Math.sin((g.t + p.phase) * 1.7) * p.sway) * dt;
+    p.y += p.vy * dt;
+    p.rot += p.vr * dt;
+    if (p.season === 'summer') { if (p.y < -16) p.y = H + 12; }
+    else if (p.y > H + 16) p.y = -12;
+    if (p.x > W + 24) p.x = -18; else if (p.x < -24) p.x = W + 18;
+  }
+  const target = Math.max(0, Math.round(tune.weatherCount));
+  let count = 0;
+  for (const p of g.weather) if (p.season === g.season) count++;
+  let guard = 0;
+  while (count < target && guard < 200) { spawnParticle(g, g.season, false); count++; guard++; }
+  if (g.weather.length > 320) g.weather.splice(0, g.weather.length - 320);
+}
+function drawWeather(g) {
+  for (const p of g.weather) {
+    if (p.alpha <= 0) continue;
+    const pal = PALETTES[p.season];
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha));
+    if (p.season === 'spring') {
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = pal.weather;
+      ctx.beginPath(); ctx.ellipse(0, 0, p.size, p.size * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = pal.weather2;
+      ctx.beginPath(); ctx.ellipse(p.size * 0.3, 0, p.size * 0.45, p.size * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (p.season === 'summer') {
+      const pulse = 0.55 + 0.45 * Math.sin(g.t * 4 + p.phase);
+      ctx.fillStyle = pal.weather;
+      ctx.globalAlpha *= 0.35 * pulse;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha)) * Math.max(0.3, pulse);
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    } else if (p.season === 'autumn') {
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = pal.weather; ctx.strokeStyle = pal.weather2; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-p.size, 0); ctx.quadraticCurveTo(0, -p.size * 0.8, p.size, 0); ctx.quadraticCurveTo(0, p.size * 0.8, -p.size, 0); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-p.size * 0.8, 0); ctx.lineTo(p.size * 0.8, 0); ctx.stroke();
+    } else {
+      ctx.fillStyle = pal.weather;
+      ctx.globalAlpha *= 0.35;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha));
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = pal.weather; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(p.x - p.size * 1.8, p.y); ctx.lineTo(p.x + p.size * 1.8, p.y);
+      ctx.moveTo(p.x, p.y - p.size * 1.8); ctx.lineTo(p.x, p.y + p.size * 1.8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+// ---- Traffic update --------------------------------------------------------------------
+function updateTraffic(g, dt) {
+  const minGap = gapFor(g.level, g.difficulty);
+  for (const lane of g.lanes) {
+    const sp = laneSpeed(lane, g) * dt * lane.dir;
+    for (const v of lane.vehicles) v.x += sp;
+    if (lane.dir > 0) {
+      let off = null;
+      for (const v of lane.vehicles) if (v.x > W + 6) { off = v; break; }
+      if (off) {
+        let leftMost = Infinity;
+        for (const o of lane.vehicles) if (o !== off) leftMost = Math.min(leftMost, o.x);
+        if (leftMost === Infinity || leftMost >= minGap) {
+          off.x = -off.len - rng() * tune.gapExtra * minGap;
+          off.nearDone = false;
+          off.color = pickColor(off.kind);
+        } else off.x = W + 6;
+      }
+    } else {
+      let off = null;
+      for (const v of lane.vehicles) if (v.x + v.len < -6) { off = v; break; }
+      if (off) {
+        let rightMost = -Infinity;
+        for (const o of lane.vehicles) if (o !== off) rightMost = Math.max(rightMost, o.x + o.len);
+        if (rightMost === -Infinity || W - rightMost >= minGap) {
+          off.x = W + rng() * tune.gapExtra * minGap;
+          off.nearDone = false;
+          off.color = pickColor(off.kind);
+        } else off.x = -off.len - 6;
+      }
+    }
+  }
+}
+
+// ---- Frog & play logic -----------------------------------------------------------------
+function angleFor(dir) {
+  return dir === 'up' ? 0 : dir === 'right' ? Math.PI / 2 : dir === 'down' ? Math.PI : -Math.PI / 2;
+}
+function queueDir(g, dir) {
+  const f = g.frog;
+  if (f.hop) { if (f.queue.length < 2) f.queue.push(dir); }
+  else startHop(g, dir);
+}
+function startHop(g, dir) {
+  const f = g.frog;
+  let nc = f.col, nr = f.row;
+  if (dir === 'up') nr--;
+  else if (dir === 'down') nr++;
+  else if (dir === 'left') nc--;
+  else if (dir === 'right') nc++;
+  if (nc < 0 || nc >= COLS || nr < 0 || nr > BOTTOM_ROW) return;
+  f.hop = { t: 0, x0: f.x, y0: f.y, x1: colX(nc), y1: rowCenterY(nr), dir };
+  f.col = nc; f.row = nr; f.dir = dir;
+  f.targetAngle = angleFor(dir);
+  sfxHop();
+  events.push({ type: 'hop', dir, col: nc, row: nr });
+}
+function resetFrogToStart(g) {
+  g.frog = newFrog();
+}
+function updateFrog(g, dt) {
+  const f = g.frog;
+  if (f.hop) {
+    f.hop.t += dt / Math.max(0.02, tune.hopTime);
+    if (f.hop.t >= 1) {
+      const h = f.hop;
+      f.x = h.x1; f.y = h.y1; f.hop = null; f.squash = 1;
+      if (f.row === TOP_ROW) completeCrossing(g);
+      if (!g.frog.hop && g.frog.queue.length && !g.dead && scene === 'play') {
+        const d = g.frog.queue.shift();
+        startHop(g, d);
+      }
+    } else {
+      const e = 1 - (1 - f.hop.t) * (1 - f.hop.t);
+      f.x = f.hop.x0 + (f.hop.x1 - f.hop.x0) * e;
+      f.y = f.hop.y0 + (f.hop.y1 - f.hop.y0) * e;
+    }
+  }
+  let diff = f.targetAngle - f.angle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  f.angle += diff * Math.min(1, dt * 18);
+  if (f.squash > 0) f.squash = Math.max(0, f.squash - dt / 0.13);
+}
+function idleFrog(g, dt) {
+  const f = g.frog;
+  let diff = f.targetAngle - f.angle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  f.angle += diff * Math.min(1, dt * 10);
+  if (f.squash > 0) f.squash = Math.max(0, f.squash - dt / 0.13);
+  // little idle bounces
+  f.idleT = (f.idleT || 0) + dt;
+  if (f.idleT > 2.4 + (f.idleT % 0.7)) { f.idleT = 0.01; f.squash = 0.7; }
+}
+function popup(g, x, y, str, color, size, life) {
+  const l = life || 1.15;
+  g.popups.push({
+    x: Math.max(150, Math.min(W - 150, x)),
+    y: Math.max(HUD_H + 26, y),
+    text: str, color, size: size || 22, life: l, max: l,
+  });
+  if (g.popups.length > 24) g.popups.shift();
+}
+function addScore(g, pts) {
+  g.score += pts;
+  while (g.score >= g.nextExtra) {
+    if (g.lives < tune.maxLives) {
+      g.lives++;
+      popup(g, g.frog.x, g.frog.y - 34, '+1 LIFE', '#b6f06a', 22, 1.2);
+      sfxLife();
+      events.push({ type: 'extralife', lives: g.lives });
+    }
+    g.nextExtra += Math.max(1, tune.extraLifeStep);
+  }
+}
+function awardCloseCall(g, v) {
+  v.nearDone = true;
+  const pts = Math.round(tune.closeCallPoints * multiplier(g));
+  addScore(g, pts);
+  popup(g, g.frog.x, g.frog.y - 28, `CLOSE CALL +${pts}`, '#ffe066', 22, 1.0);
+  g.chain++;
+  g.chainTimer = tune.chainTime;
+  sfxClose();
+  events.push({ type: 'closecall', pts, chain: g.chain });
+}
+function completeCrossing(g) {
+  const landedCol = g.frog.col;
+  const pts = Math.round(tune.crossingPoints * multiplier(g));
+  g.crossings++;
+  addScore(g, pts);
+  popup(g, colX(landedCol), rowCenterY(TOP_ROW) + 27, `CROSSING! +${pts}`, '#ffe066', 30, 1.4);
+  addCelebration(g, colX(landedCol), rowCenterY(TOP_ROW));
+  g.chain++;
+  g.chainTimer = tune.chainTime;
+  sfxCross();
+  events.push({ type: 'crossing', level: g.level, crossings: g.crossings });
+  g.level++;
+  g.lanes = genLanes(g.level, g.difficulty);
+  g.props = genProps(g.lanes, g.level);
+  resetFrogToStart(g);
+}
+function addCelebration(g, x, y) {
+  const pal = PALETTES[g.season];
+  for (let i = 0; i < 26; i++) {
+    const a = -Math.PI / 2 + (wrng() - 0.5) * 2.4;
+    const s = 90 + wrng() * 170;
+    g.confetti.push({
+      x: x + (wrng() - 0.5) * 30, y,
+      vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      rot: wrng() * 6.28, vr: (wrng() - 0.5) * 8,
+      size: 4.5 + wrng() * 4, life: 0.8 + wrng() * 0.5,
+      season: g.season, col: wrng() < 0.5 ? pal.weather : pal.weather2, col2: pal.weather,
+    });
+  }
+}
+function addPuff(g, x, y) {
+  for (let i = 0; i < 8; i++) {
+    const a = wrng() * Math.PI * 2, s = 40 + wrng() * 80;
+    g.puffs.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, r: 7 + wrng() * 8, life: 0.45 + wrng() * 0.2, max: 0.65 });
+  }
+}
+function die(g) {
+  g.lives--;
+  g.chain = 0; g.chainTimer = 0;
+  const fx = g.frog.x, fy = g.frog.y;
+  addPuff(g, fx, fy);
+  sfxDeath();
+  events.push({ type: 'death', lives: g.lives });
+  if (g.lives <= 0) {
+    g.lives = 0; g.dead = true;
+    const beat = g.score > g.best;
+    if (beat) { g.best = g.score; saveBest(g.best); g.newBest = true; } else g.newBest = false;
+    g.gained = `Score ${g.score}`;
+    events.push({ type: 'gameover', score: g.score });
+    scene = 'over';
+  } else {
+    resetFrogToStart(g);
+    g.frog.safe = tune.safeTime;
+    popup(g, fx, fy - 26, 'OUCH!', '#ff7a66', 22, 1.0);
+  }
+}
+function checkHazards(g) {
+  if (g.dead) return;
+  const f = g.frog;
+  const fr = { x0: f.x - tune.frogHitW / 2, x1: f.x + tune.frogHitW / 2, y0: f.y - tune.frogHitH / 2, y1: f.y + tune.frogHitH / 2 };
+  for (const lane of g.lanes) {
+    const cy = rowCenterY(lane.row);
+    if (Math.abs(f.y - cy) > ROW_H) continue;
+    for (const v of lane.vehicles) {
+      if (v.x > W + 5 || v.x + v.len < -5) continue;
+      const inset = tune.vehicleHitInset;
+      const vx0 = v.x + inset, vx1 = v.x + v.len - inset;
+      const vy0 = cy - v.w / 2 + inset, vy1 = cy + v.w / 2 - inset;
+      if (!(fr.y1 > vy0 && fr.y0 < vy1)) continue;
+      if (fr.x1 > vx0 && fr.x0 < vx1) {
+        if (f.safe <= 0) { die(g); return; }
+      } else if (f.safe <= 0 && !v.nearDone) {
+        const gap = fr.x1 <= vx0 ? vx0 - fr.x1 : fr.x0 - vx1;
+        if (gap <= tune.closeCallGap) awardCloseCall(g, v);
+      }
+    }
+  }
+}
+function updatePopups(g, dt) {
+  for (let i = g.popups.length - 1; i >= 0; i--) {
+    const p = g.popups[i];
+    p.life -= dt; p.y -= 34 * dt;
+    if (p.life <= 0) g.popups.splice(i, 1);
+  }
+  for (let i = g.puffs.length - 1; i >= 0; i--) {
+    const p = g.puffs[i];
+    p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94;
+    if (p.life <= 0) g.puffs.splice(i, 1);
+  }
+  for (let i = g.confetti.length - 1; i >= 0; i--) {
+    const c = g.confetti[i];
+    c.life -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 150 * dt; c.vx *= 0.985; c.rot += c.vr * dt;
+    if (c.life <= 0) g.confetti.splice(i, 1);
+  }
+}
+function updateFade(g, dt) {
+  if (g.fade < 1) g.fade = Math.min(1, g.fade + dt / Math.max(0.05, tune.seasonFade));
+}
+
+// ---- Drawing: world --------------------------------------------------------------------
+function drawGrassRow(g, P, row) {
+  const y = rowY(row);
+  ctx.fillStyle = P.grass; ctx.fillRect(0, y, W, ROW_H);
+  const r = hashRand(row * 97 + (g.level || 1) * 131 + 5);
+  for (let i = 0; i < 4; i++) {
+    const cx = r() * W, cy = y + 10 + r() * (ROW_H - 20);
+    blobPath(cx, cy, 70 + r() * 80, 10 + r() * 8, 0.12, r() * 6);
+    ctx.fillStyle = i % 2 ? P.grassLight : P.grassDark;
+    ctx.globalAlpha = 0.28; ctx.fill(); ctx.globalAlpha = 1;
+  }
+  ctx.strokeStyle = P.blade; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.globalAlpha = 0.35;
+  for (let i = 0; i < 24; i++) {
+    const x = r() * W, yy = y + 6 + r() * (ROW_H - 12);
+    ctx.beginPath(); ctx.moveTo(x, yy); ctx.quadraticCurveTo(x + 3, yy - 4, x + 5, yy - 7); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawRoadRow(g, P, row, lane) {
+  const y = rowY(row);
+  ctx.fillStyle = P.road; ctx.fillRect(0, y, W, ROW_H);
+  ctx.fillStyle = P.roadEdge; ctx.globalAlpha = 0.35;
+  ctx.fillRect(0, y, W, 5); ctx.fillRect(0, y + ROW_H - 5, W, 5); ctx.globalAlpha = 1;
+  ctx.fillStyle = P.roadLight; ctx.globalAlpha = 0.22; ctx.fillRect(0, y + 18, W, 24); ctx.globalAlpha = 1;
+  const cy = rowCenterY(row);
+  for (const s of lane.specks) {
+    ctx.globalAlpha = s.a;
+    ctx.fillStyle = P.roadEdge;
+    ctx.beginPath(); ctx.arc(s.x, cy + s.y, s.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawBoundary(P, r, aboveLane, belowLane) {
+  const y = HUD_H + r * ROW_H;
+  if (aboveLane && belowLane) {
+    ctx.save(); ctx.strokeStyle = P.roadDash; ctx.globalAlpha = 0.8; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.setLineDash([22, 20]); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); ctx.restore();
+  } else if (aboveLane || belowLane) {
+    ctx.save(); ctx.strokeStyle = P.roadDash; ctx.globalAlpha = 0.92; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, y);
+    for (let x = 40; x <= W; x += 40) ctx.lineTo(x, y + Math.sin(x * 0.03 + r) * 1.6);
+    ctx.stroke();
+    ctx.strokeStyle = P.roadEdge; ctx.globalAlpha = 0.3; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, y + 5); ctx.lineTo(W, y + 5); ctx.stroke();
+    ctx.restore();
+  }
+}
+function drawLilyPad(x, y, r, P, blossom) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, 0.32, Math.PI * 2 - 0.12); ctx.closePath();
+  inkFill(P.tree, 2.5);
+  ctx.strokeStyle = P.treeDark; ctx.lineWidth = 1.4;
+  for (let i = 0; i < 4; i++) {
+    const a = 0.9 + i * 1.3;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.75, Math.sin(a) * r * 0.75); ctx.stroke();
+  }
+  if (blossom) {
+    ctx.fillStyle = P.flower;
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2;
+      ctx.beginPath(); ctx.ellipse(Math.cos(a) * r * 0.38, Math.sin(a) * r * 0.38, r * 0.3, r * 0.2, a, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = P.flower2;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.18, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawPond(P) {
+  const y0 = rowY(TOP_ROW);
+  blobPath(W / 2, y0 + 38, 535, 30, 0.04, 2.2); inkFill(P.pond, 3);
+  blobPath(W / 2, y0 + 36, 505, 22, 0.05, 1.1); ctx.fillStyle = P.pondDark; ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = P.pondLight; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for (let i = 0; i < 8; i++) {
+    const x = 170 + i * 134, yy = y0 + 40 + ((i % 3) - 1) * 7;
+    ctx.beginPath(); ctx.arc(x, yy, 14 + (i % 2) * 5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  }
+  for (let i = 0; i < 9; i++) {
+    const x = 120 + i * 130 + (i % 2) * 26;
+    const yy = y0 + 34 + (i % 2 ? 12 : 0);
+    drawLilyPad(x, yy, 15 + (i % 3) * 2.5, P, i % 3 === 0);
+  }
+}
+function drawTuft(pr, P) {
+  ctx.save(); ctx.translate(pr.x, pr.y); ctx.scale(pr.s, pr.s);
+  ctx.strokeStyle = P.blade; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.globalAlpha = 0.75;
+  for (const d of [-1, 0, 1]) {
+    ctx.beginPath(); ctx.moveTo(d * 4, 4); ctx.quadraticCurveTo(d * 6, -2, d * 9, -7); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawRock(pr, P) {
+  ctx.save(); ctx.translate(pr.x, pr.y); ctx.scale(pr.s, pr.s);
+  blobPath(0, 1, 9, 7, 0.12, 1.1); inkFill(P.roadLight, 2.4);
+  ctx.beginPath(); ctx.arc(-2, -2, 3, Math.PI, Math.PI * 1.7); ctx.strokeStyle = P.roadDash; ctx.globalAlpha = 0.6; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+}
+function drawFlower(pr, P) {
+  ctx.save(); ctx.translate(pr.x, pr.y); ctx.scale(pr.s, pr.s);
+  ctx.strokeStyle = P.blade; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(0, 0); ctx.stroke();
+  const col = pr.v === 1 ? P.flower2 : P.flower;
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2 - Math.PI / 2;
+    ctx.beginPath(); ctx.ellipse(Math.cos(a) * 4.2, -2 + Math.sin(a) * 4.2, 3.2, 2.3, a, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(0, -2, 2.1, 0, Math.PI * 2); ctx.fillStyle = pr.v === 2 ? P.flower2 : '#ffd75e'; ctx.fill();
+  ctx.restore();
+}
+function drawBush(pr, P) {
+  ctx.save(); ctx.translate(pr.x, pr.y); ctx.scale(pr.s, pr.s);
+  blobPath(-9, 2, 11, 9, 0.12, 1.2); inkFill(P.bush, 2.6);
+  blobPath(9, 2, 11, 9, 0.12, 3.1); inkFill(P.bush, 2.6);
+  blobPath(0, -4, 13, 11, 0.1, 0.4); inkFill(P.bush, 2.6);
+  blobPath(-3, -6, 6, 4, 0.1, 2.2); ctx.fillStyle = P.treeLight; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.restore();
+}
+function drawReed(pr, P) {
+  ctx.save(); ctx.translate(pr.x, pr.y); ctx.scale(pr.s, pr.s);
+  for (const d of [-6, 0, 6]) {
+    ctx.strokeStyle = P.blade; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(d, 12); ctx.quadraticCurveTo(d * 1.4, 0, d * 0.9, -12); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(d * 0.9, -14, 2.6, 5.4, 0, 0, Math.PI * 2); inkFill(P.trunk, 1.8);
+  }
+  ctx.restore();
+}
+function drawTree(pr, P) {
+  ctx.save(); ctx.translate(pr.x, pr.y); ctx.scale(pr.s, pr.s);
+  rr(-4, -2, 8, 18, 3); inkFill(P.trunk, 2.4);
+  for (const b of [[-11, -8, 13], [11, -8, 13]]) {
+    blobPath(b[0], b[1], b[2], b[2] * 0.88, 0.09, b[0] * 0.3); inkFill(P.tree, 2.8);
+  }
+  blobPath(0, -19, 17, 15, 0.09, 0.5); inkFill(P.tree, 2.8);
+  blobPath(-5, -22, 8, 6, 0.1, 1.4); ctx.fillStyle = P.treeLight; ctx.globalAlpha = 0.7; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.fillStyle = P.flower;
+  ctx.beginPath(); ctx.arc(-9, -12, 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(8, -5, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawLamp(pr, P) {
+  ctx.save(); ctx.translate(pr.x, pr.y); ctx.scale(pr.s, pr.s);
+  const gr = ctx.createRadialGradient(12, -42, 2, 12, -42, 28);
+  gr.addColorStop(0, 'rgba(255,240,170,0.5)'); gr.addColorStop(1, 'rgba(255,240,170,0)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(12, -42, 28, 0, Math.PI * 2); ctx.fill();
+  rr(-2.5, -34, 5, 42, 2); inkFill(P.roadEdge, 2.4);
+  rr(-6, 6, 12, 5, 2); inkFill(P.roadEdge, 2.2);
+  ctx.beginPath(); ctx.moveTo(0, -32); ctx.quadraticCurveTo(0, -44, 12, -42); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.stroke();
+  rr(7, -48, 16, 12, 5); inkFill(P.glow, 2.4);
+  ctx.restore();
+}
+const PROP_ORDER = { tuft: 0, rock: 0, flower: 0, bush: 1, reed: 1, tree: 2, lamp: 3 };
+function drawProps(g, P) {
+  const list = g.props.slice().sort((a, b) => (PROP_ORDER[a.kind] ?? 0) - (PROP_ORDER[b.kind] ?? 0));
+  for (const pr of list) {
+    if (pr.kind === 'tuft') drawTuft(pr, P);
+    else if (pr.kind === 'rock') drawRock(pr, P);
+    else if (pr.kind === 'flower') drawFlower(pr, P);
+    else if (pr.kind === 'bush') drawBush(pr, P);
+    else if (pr.kind === 'reed') drawReed(pr, P);
+    else if (pr.kind === 'tree') drawTree(pr, P);
+    else if (pr.kind === 'lamp') drawLamp(pr, P);
+  }
+}
+
+// ---- Drawing: vehicles -----------------------------------------------------------------
+function wheelTab(x, y) {
+  ctx.fillStyle = '#2b2636'; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+  rr(x - 6, y, 12, 5, 2); ctx.fill(); ctx.stroke();
+}
+function drawCarArt(len, w, color, P) {
+  const hw = w / 2, hl = len / 2;
+  for (const sx of [-hl + 14, hl - 16]) { wheelTab(sx, -hw - 3); wheelTab(sx, hw - 2); }
+  rr(-hl, -hw, len, w, 14); inkFill(color, 3);
+  rr(-hl + 12, -hw + 6, len - 26, w - 12, 9); inkFill(mixHex(color, '#ffffff', 0.22), 2);
+  ctx.beginPath(); ctx.moveTo(hl - 20, -hw + 6); ctx.lineTo(hl - 8, -hw + 3); ctx.lineTo(hl - 8, hw - 3); ctx.lineTo(hl - 20, hw - 6); ctx.closePath(); inkFill('#cfeaf6', 2);
+  ctx.beginPath(); ctx.moveTo(-hl + 8, -hw + 7); ctx.lineTo(-hl + 17, -hw + 6); ctx.lineTo(-hl + 17, hw - 6); ctx.lineTo(-hl + 8, hw - 7); ctx.closePath(); inkFill('#b9dff0', 2);
+  ctx.fillStyle = color; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+  rr(hl - 27, -hw - 3, 6, 4, 1.5); ctx.fill(); ctx.stroke();
+  rr(hl - 27, hw - 1, 6, 4, 1.5); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = P.glow;
+  rr(hl - 5, -hw + 7, 5, 6, 2); ctx.fill(); ctx.stroke();
+  rr(hl - 5, hw - 13, 5, 6, 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e5483f';
+  rr(-hl + 1, -hw + 6, 4, 5, 1.5); ctx.fill(); ctx.stroke();
+  rr(-hl + 1, hw - 11, 4, 5, 1.5); ctx.fill(); ctx.stroke();
+}
+function drawVanArt(len, w, color, P) {
+  const hw = w / 2, hl = len / 2;
+  for (const sx of [-hl + 17, hl - 19]) { wheelTab(sx, -hw - 3); wheelTab(sx, hw - 2); }
+  rr(-hl, -hw, len, w, 9); inkFill(color, 3);
+  rr(-hl + 9, -hw + 5, len - 28, w - 10, 6); inkFill(mixHex(color, '#ffffff', 0.17), 2);
+  ctx.strokeStyle = mixHex(color, '#000000', 0.25); ctx.lineWidth = 2;
+  for (const rx of [-hl + 24, -hl + 36, -hl + 48]) { ctx.beginPath(); ctx.moveTo(rx, -hw + 8); ctx.lineTo(rx, hw - 8); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(hl - 18, -hw + 5); ctx.lineTo(hl - 6, -hw + 4); ctx.lineTo(hl - 6, hw - 4); ctx.lineTo(hl - 18, hw - 5); ctx.closePath(); inkFill('#cfeaf6', 2);
+  rr(-hl + 3, -hw + 10, 6, w - 20, 2); inkFill('#b9dff0', 1.8);
+  rr(-2, -6, 12, 12, 3); inkFill(mixHex(color, '#ffffff', 0.32), 2);
+  ctx.fillStyle = color; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+  rr(hl - 25, -hw - 3, 6, 4, 1.5); ctx.fill(); ctx.stroke();
+  rr(hl - 25, hw - 1, 6, 4, 1.5); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = P.glow;
+  rr(hl - 5, -hw + 7, 5, 6, 2); ctx.fill(); ctx.stroke();
+  rr(hl - 5, hw - 13, 5, 6, 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e5483f';
+  rr(-hl + 1, -hw + 6, 4, 5, 1.5); ctx.fill(); ctx.stroke();
+  rr(-hl + 1, hw - 11, 4, 5, 1.5); ctx.fill(); ctx.stroke();
+}
+function drawTruckArt(len, w, color, P) {
+  const hw = w / 2, hl = len / 2;
+  for (const sx of [-hl + 16, -hl + 40, -hl + 64, hl - 14]) { wheelTab(sx, -hw - 3); wheelTab(sx, hw - 2); }
+  const tx0 = -hl, tx1 = hl - 29;
+  rr(tx0, -hw, tx1 - tx0, w, 8); inkFill(color, 3);
+  ctx.strokeStyle = mixHex(color, '#000000', 0.22); ctx.lineWidth = 2;
+  for (let rx = tx0 + 14; rx < tx1 - 8; rx += 14) { ctx.beginPath(); ctx.moveTo(rx, -hw + 7); ctx.lineTo(rx, hw - 7); ctx.stroke(); }
+  rr(tx0 + 8, -hw + 5, tx1 - tx0 - 16, w - 10, 5); ctx.strokeStyle = mixHex(color, '#ffffff', 0.4); ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = P.glow; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+  rr(tx0 + 1, -hw + 7, 4, 7, 1.5); ctx.fill(); ctx.stroke();
+  rr(tx0 + 1, hw - 14, 4, 7, 1.5); ctx.fill(); ctx.stroke();
+  const cx0 = hl - 27;
+  rr(cx0, -hw + 2, 27, w - 4, 8); inkFill(mixHex(color, '#ffe6b0', 0.28), 3);
+  rr(hl - 12, -hw + 6, 8, w - 12, 3); inkFill('#cfeaf6', 2);
+  rr(cx0 + 5, -hw + 7, 10, w - 14, 3); inkFill(mixHex(color, '#ffffff', 0.25), 1.8);
+  ctx.fillStyle = P.glow; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+  rr(hl - 4, -hw + 6, 5, 7, 2); ctx.fill(); ctx.stroke();
+  rr(hl - 4, hw - 13, 5, 7, 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = color;
+  rr(hl - 22, -hw - 3, 5, 7, 1.5); ctx.fill(); ctx.stroke();
+  rr(hl - 22, hw - 4, 5, 7, 1.5); ctx.fill(); ctx.stroke();
+}
+function drawBusArt(len, w, color, P) {
+  const hw = w / 2, hl = len / 2;
+  for (const sx of [-hl + 18, 0, hl - 18]) { wheelTab(sx, -hw - 3); wheelTab(sx, hw - 2); }
+  rr(-hl, -hw, len, w, 17); inkFill(color, 3);
+  rr(-hl + 10, -hw + 5, len - 32, w - 10, 11); inkFill(mixHex(color, '#ffffff', 0.18), 2);
+  for (let i = 0; i < 4; i++) { rr(-hl + 20 + i * 16, -5, 11, 10, 3); inkFill('#cfeaf6', 1.8); }
+  rr(hl - 26, -8, 9, 16, 3); inkFill('#fff7d9', 1.8);
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(hl - 24, -3); ctx.lineTo(hl - 19, -3); ctx.moveTo(hl - 24, 1); ctx.lineTo(hl - 19, 1); ctx.moveTo(hl - 24, 4); ctx.lineTo(hl - 21, 4); ctx.stroke();
+  rr(hl - 13, -hw + 6, 9, w - 12, 4); inkFill('#cfeaf6', 2);
+  ctx.fillStyle = color; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+  rr(hl - 27, -hw - 3, 6, 4, 1.5); ctx.fill(); ctx.stroke();
+  rr(hl - 27, hw - 1, 6, 4, 1.5); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = P.glow;
+  rr(hl - 5, -hw + 7, 5, 7, 2); ctx.fill(); ctx.stroke();
+  rr(hl - 5, hw - 14, 5, 7, 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e5483f';
+  rr(-hl + 1, -hw + 6, 4, 6, 1.5); ctx.fill(); ctx.stroke();
+  rr(-hl + 1, hw - 12, 4, 6, 1.5); ctx.fill(); ctx.stroke();
+}
+function drawBikeArt(len, w, color, P) {
+  for (const wx of [-13, 13]) { rr(wx - 7, -3.5, 14, 7, 3); inkFill('#2b2636', 2); }
+  rr(-12, -5, 24, 10, 4); inkFill(color, 2.5);
+  ctx.beginPath(); ctx.ellipse(-1, 0, 6, 3.5, 0, 0, Math.PI * 2); ctx.fillStyle = mixHex(color, '#ffffff', 0.35); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(9, -10); ctx.lineTo(9, 10); ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(9, -9); ctx.lineTo(9, 9); ctx.stroke();
+  ctx.strokeStyle = '#4f7fd0'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-1, -6); ctx.lineTo(8, -9); ctx.moveTo(-1, 6); ctx.lineTo(8, 9); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(-4, 0, 8, 9, 0, 0, Math.PI * 2); inkFill('#4f7fd0', 2.6);
+  ctx.beginPath(); ctx.arc(4, 0, 7, 0, Math.PI * 2); inkFill(mixHex(color, '#ffffff', 0.45), 2.6);
+  ctx.beginPath(); ctx.arc(6, 0, 5, -0.9, 0.9); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+  ctx.beginPath(); ctx.arc(18, 0, 2.6, 0, Math.PI * 2); ctx.fillStyle = P.glow; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+}
+function drawVehicle(kind, cx, cy, dir, color, len, w, P) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(dir, 1);
+  ctx.fillStyle = 'rgba(20,18,32,0.22)';
+  rr(-len / 2 + 3, -w / 2 + 5, len, w, kind === 'motorbike' ? 8 : 12); ctx.fill();
+  if (kind === 'car') drawCarArt(len, w, color, P);
+  else if (kind === 'van') drawVanArt(len, w, color, P);
+  else if (kind === 'truck') drawTruckArt(len, w, color, P);
+  else if (kind === 'bus') drawBusArt(len, w, color, P);
+  else drawBikeArt(len, w, color, P);
+  ctx.restore();
+}
+function drawLaneVehicles(g, lane) {
+  const P = paletteOf(g);
+  const cy = rowCenterY(lane.row);
+  for (const v of lane.vehicles) {
+    if (v.x > W + v.len + 10 || v.x + v.len < -10) continue;
+    drawVehicle(v.kind, v.x + v.len / 2, cy, lane.dir, v.color, v.len, v.w, P);
+  }
+}
+
+// ---- Drawing: frog & fx ----------------------------------------------------------------
+function drawFrogAt(x, y, angle, sx, sy, P, opts) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,20,30,0.25)';
+  ctx.beginPath(); ctx.ellipse(x + 2, y + 8, 19 * sx, 12 * sy, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(sx, sy);
+  if (opts && opts.alpha !== undefined) ctx.globalAlpha = opts.alpha;
+  for (const side of [-1, 1]) {
+    ctx.save(); ctx.translate(side * 18, 8); ctx.rotate(side * 0.5);
+    ctx.beginPath(); ctx.ellipse(0, 0, 10, 7, 0, 0, Math.PI * 2); inkFill('#46b93a', 3);
+    ctx.restore();
+  }
+  for (const side of [-1, 1]) {
+    ctx.save(); ctx.translate(side * 15, -12); ctx.rotate(-side * 0.35);
+    ctx.beginPath(); ctx.ellipse(0, 0, 7, 5, 0, 0, Math.PI * 2); inkFill('#4bc23d', 3);
+    ctx.restore();
+  }
+  ctx.beginPath(); ctx.ellipse(0, 1, 19, 23, 0, 0, Math.PI * 2); inkFill('#5fde3f', 3.5);
+  ctx.beginPath(); ctx.ellipse(0, 5, 11, 14, 0, 0, Math.PI * 2); ctx.fillStyle = '#a9f26f'; ctx.fill();
+  ctx.fillStyle = '#2f9e3a';
+  for (const s of [[-7, 5, 3.2], [8, 0, 2.8], [3, 14, 3.4], [-2, -4, 2.4]]) {
+    ctx.beginPath(); ctx.ellipse(s[0], s[1], s[2], s[2] * 0.8, 0.4, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); ctx.ellipse(side * 10, -18, 9, 8.5, 0, 0, Math.PI * 2); inkFill('#5fde3f', 3.2);
+  }
+  for (const side of [-1, 1]) {
+    ctx.beginPath(); ctx.arc(side * 10, -19, 6, 0, Math.PI * 2); inkFill('#fffdf0', 2);
+    ctx.beginPath(); ctx.arc(side * 10, -21, 2.9, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
+    ctx.beginPath(); ctx.arc(side * 10 - 1.1, -22, 1.1, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(0, -9, 6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.stroke();
+  ctx.restore();
+}
+function drawFrogWorld(g, P) {
+  if (g.dead) return;
+  const f = g.frog;
+  let sx = 1, sy = 1;
+  if (f.hop) {
+    const st = Math.sin(Math.PI * Math.min(1, f.hop.t));
+    sy = 1 + 0.15 * st; sx = 1 - 0.10 * st;
+  }
+  const q = f.squash;
+  sy *= 1 - 0.20 * q; sx *= 1 + 0.15 * q;
+  // idle breathing
+  sy *= 1 + 0.03 * Math.sin(g.t * 3);
+  sx *= 1 - 0.02 * Math.sin(g.t * 3);
+  let alpha = 1;
+  if (f.safe > 0) alpha = 0.55 + 0.35 * Math.sin(g.t * 22);
+  if (f.safe > 0) {
+    ctx.save(); ctx.globalAlpha = 0.55; ctx.strokeStyle = P.glow; ctx.lineWidth = 4; ctx.setLineDash([8, 7]);
+    ctx.beginPath(); ctx.arc(f.x, f.y, 30 + Math.sin(g.t * 6) * 3, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+  }
+  drawFrogAt(f.x, f.y, f.angle, sx, sy, P, { alpha });
+}
+function drawPuffs(g, P) {
+  for (const p of g.puffs) {
+    const a = Math.max(0, p.life / p.max);
+    ctx.save(); ctx.globalAlpha = a * 0.85;
+    blobPath(p.x, p.y, p.r * (1.3 - 0.5 * a), p.r * (1.15 - 0.4 * a), 0.12, p.x * 0.01);
+    ctx.fillStyle = P.paper; ctx.fill();
+    ctx.strokeStyle = INK; ctx.globalAlpha = a * 0.5; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+  }
+}
+function drawConfetti(g) {
+  for (const c of g.confetti) {
+    const a = Math.max(0, Math.min(1, c.life / 0.35));
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+    if (c.season === 'spring') {
+      ctx.fillStyle = c.col;
+      ctx.beginPath(); ctx.ellipse(0, 0, c.size, c.size * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c.col2;
+      ctx.beginPath(); ctx.ellipse(c.size * 0.3, 0, c.size * 0.4, c.size * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (c.season === 'summer') {
+      ctx.fillStyle = c.col; ctx.beginPath(); ctx.arc(0, 0, c.size * 0.7, 0, Math.PI * 2); ctx.fill();
+    } else if (c.season === 'autumn') {
+      ctx.fillStyle = c.col; ctx.strokeStyle = c.col2; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-c.size, 0); ctx.quadraticCurveTo(0, -c.size * 0.8, c.size, 0); ctx.quadraticCurveTo(0, c.size * 0.8, -c.size, 0); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.strokeStyle = c.col; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-c.size, 0); ctx.lineTo(c.size, 0); ctx.moveTo(0, -c.size); ctx.lineTo(0, c.size); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function drawPopups(g) {
+  for (const p of g.popups) {
+    const a = Math.min(1, p.life / 0.3);
+    ctx.save(); ctx.globalAlpha = Math.max(0, a);
+    inkText(p.text, p.x, p.y, p.size, p.color, 'center', INK, 5);
+    ctx.restore();
+  }
+}
+
+// ---- Drawing: world composite ----------------------------------------------------------
+function drawWorld(g, P) {
+  ctx.fillStyle = P.grass; ctx.fillRect(0, 0, W, H);
+  drawGrassRow(g, P, TOP_ROW);
+  const laneByRow = {};
+  for (const l of g.lanes) laneByRow[l.row] = l;
+  for (let r = 1; r <= ROAD_ROWS; r++) {
+    if (laneByRow[r]) drawRoadRow(g, P, r, laneByRow[r]);
+    else drawGrassRow(g, P, r);
+  }
+  drawGrassRow(g, P, VERGE_ROW);
+  drawGrassRow(g, P, BOTTOM_ROW);
+  drawPond(P);
+  for (let r = 1; r <= ROAD_ROWS + 1; r++) drawBoundary(P, r, !!laneByRow[r - 1], !!laneByRow[r]);
+  drawProps(g, P);
+  for (const lane of g.lanes) drawLaneVehicles(g, lane);
+  drawFrogWorld(g, P);
+  drawPuffs(g, P);
+  drawConfetti(g);
+  drawPopups(g);
+  drawWeather(g);
+}
+
+// ---- Drawing: HUD & UI -----------------------------------------------------------------
+function drawFrogIcon(x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(sd * 5, -5, 5, 0, Math.PI * 2); inkFill('#5fde3f', 2.2); }
+  ctx.beginPath(); ctx.ellipse(0, 1, 10, 8, 0, 0, Math.PI * 2); inkFill('#5fde3f', 2.4);
+  for (const sd of [-1, 1]) {
+    ctx.beginPath(); ctx.arc(sd * 5, -6, 2.6, 0, Math.PI * 2); ctx.fillStyle = '#fffdf0'; ctx.fill();
+    ctx.beginPath(); ctx.arc(sd * 5, -6.6, 1.3, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(0, 1, 3.5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.restore();
+}
+function drawSeasonMotif(season, cx, cy, r, ink) {
+  ctx.save(); ctx.translate(cx, cy);
+  ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = Math.max(1.6, r * 0.14); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (season === 'spring') {
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2 - Math.PI / 2;
+      ctx.beginPath(); ctx.ellipse(Math.cos(a) * r * 0.44, Math.sin(a) * r * 0.44, r * 0.3, r * 0.2, a, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.14, 0, Math.PI * 2); ctx.fillStyle = '#fff7d6'; ctx.fill();
+  } else if (season === 'summer') {
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5); ctx.lineTo(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78); ctx.stroke();
+    }
+  } else if (season === 'autumn') {
+    ctx.beginPath(); ctx.moveTo(-r * 0.6, r * 0.4); ctx.quadraticCurveTo(-r * 0.3, -r * 0.7, r * 0.5, -r * 0.5); ctx.quadraticCurveTo(r * 0.55, r * 0.3, -r * 0.6, r * 0.4); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-r * 0.65, r * 0.45); ctx.lineTo(r * 0.4, -r * 0.4); ctx.strokeStyle = '#fff3d6'; ctx.lineWidth = Math.max(1.2, r * 0.1); ctx.stroke();
+  } else {
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72); ctx.lineTo(-Math.cos(a) * r * 0.72, -Math.sin(a) * r * 0.72); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.16, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawSeasonChip(cx, cy, season, selected, r) {
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = SEASON_CHIP[season]; ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = selected ? 4 : 2.5; ctx.stroke();
+  if (selected) { ctx.beginPath(); ctx.arc(cx, cy, r + 5, 0, Math.PI * 2); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(); }
+  drawSeasonMotif(season, cx, cy, r * 0.95, INK);
+}
+function drawHud(g) {
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, 58);
+  ctx.strokeStyle = PAPER_DARK; ctx.lineWidth = 2; ctx.globalAlpha = 0.6;
+  ctx.beginPath(); ctx.moveTo(0, 52); ctx.lineTo(W, 52); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 59);
+  for (let x = 40; x <= W; x += 40) ctx.lineTo(x, 59 + Math.sin(x * 0.04) * 1.2);
+  ctx.stroke();
+  inkText(`SCORE ${g.score}`, 22, 21, 24, INK, 'left', null, 0);
+  text(`BEST ${Math.max(g.best, g.score)}`, 24, 44, 16, '#5a493a', 'left');
+  inkText(`LEVEL ${g.level}`, W / 2, 21, 24, INK, 'center', null, 0);
+  if (g.chain > 0) inkText(`COMBO ×${multiplier(g).toFixed(2)}`, W / 2, 44, 17, '#a3540f', 'center', null, 0);
+  else text(g.difficulty.toUpperCase(), W / 2, 44, 16, '#5a493a', 'center');
+  const maxIcons = 6;
+  const shown = Math.min(g.lives, maxIcons);
+  for (let i = 0; i < shown; i++) drawFrogIcon(880 + i * 28, 27, 0.85);
+  if (g.lives > maxIcons) inkText(`+${g.lives - maxIcons}`, 880 + maxIcons * 28, 28, 17, INK, 'left', null, 0);
+  text('LIVES', 880, 49, 15, '#5a493a', 'left');
+  for (let i = 0; i < SEASON_KEYS.length; i++) {
+    const s = SEASON_KEYS[i];
+    const cx = 1118 + i * 40, cy = 30;
+    drawSeasonChip(cx, cy, s, g.season === s, 15);
+    clickables.push({ x: cx - 19, y: 8, w: 38, h: 44, fn: () => changeSeason(g, s) });
+  }
+}
+function drawPlay() {
+  const g = state;
+  drawWorld(g, paletteOf(g));
+  drawHud(g);
+}
+function drawTitle() {
+  const g = attract;
+  const P = paletteOf(g);
+  drawWorld(g, P);
+  const vg = ctx.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 760);
+  vg.addColorStop(0, 'rgba(25,18,35,0)'); vg.addColorStop(1, 'rgba(25,18,35,0.34)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  const px = 300, py = 70, pw = 680, ph = 530;
+  rr(px + 6, py + 8, pw, ph, 30); ctx.fillStyle = 'rgba(25,18,35,0.28)'; ctx.fill();
+  ctx.save();
+  ctx.translate(px + pw / 2, py + ph / 2); ctx.rotate(-0.007); ctx.translate(-(px + pw / 2), -(py + ph / 2));
+  rr(px, py, pw, ph, 30); inkFill(PAPER, 4.5);
+  rr(px + 12, py + 12, pw - 24, ph - 24, 21); ctx.strokeStyle = PAPER_DARK; ctx.lineWidth = 3; ctx.stroke();
+  ctx.restore();
+  ctx.save(); ctx.translate(W / 2, py + 74); ctx.rotate(-0.012);
+  inkText('Pondbound', 0, 0, 82, '#64d446', 'center', INK, 10);
+  ctx.restore();
+  text("A frog's four-season crossing", W / 2, py + 130, 23, '#5a493a', 'center');
+
+  text('DIFFICULTY  —  ← →', W / 2, py + 172, 16, '#7a6650', 'center');
+  const diffs = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
+  const dbW = 156, dbGap = 14, dbTotal = diffs.length * dbW + (diffs.length - 1) * dbGap;
+  diffs.forEach((d, i) => {
+    const x = W / 2 - dbTotal / 2 + i * (dbW + dbGap);
+    const y = py + 186;
+    const on = titleDifficulty === d[0];
+    if (!on) { rr(x + 2, y + 3, dbW, 44, 14); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill(); }
+    rr(x, y, dbW, 44, 14); inkFill(on ? '#b6e88a' : '#fff8e6', on ? 3.5 : 2.5);
+    text(d[1], x + dbW / 2, y + 23, 22, INK, 'center');
+    clickables.push({ x, y, w: dbW, h: 44, fn: () => { titleDifficulty = d[0]; attract.difficulty = d[0]; sfxHop(); } });
+  });
+
+  text('SEASON  —  1–4', W / 2, py + 250, 16, '#7a6650', 'center');
+  const seasonDefs = [['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']];
+  const sbW = 142, sbGap = 12, sbTotal = seasonDefs.length * sbW + (seasonDefs.length - 1) * sbGap;
+  seasonDefs.forEach((s) => {
+    const x = W / 2 - sbTotal / 2 + seasonDefs.indexOf(s) * (sbW + sbGap);
+    const y = py + 264;
+    const on = attract.season === s[0];
+    if (!on) { rr(x + 2, y + 3, sbW, 62, 16); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill(); }
+    rr(x, y, sbW, 62, 16); inkFill(on ? SEASON_CHIP[s[0]] : '#fff8e6', on ? 3.5 : 2.5);
+    drawSeasonChip(x + 30, y + 31, s[0], false, 17);
+    text(s[1], x + 50, y + 31, 20, INK, 'left');
+    clickables.push({ x, y, w: sbW, h: 62, fn: () => changeSeason(attract, s[0]) });
+  });
+
+  text(`Best score: ${loadBest()}`, W / 2, py + 360, 24, INK, 'center');
+  text('Arrows / WASD: hop one tile   ·   Enter: start', W / 2, py + 398, 18, '#5a493a', 'center');
+  text('1–4 or click a swatch: change season  ·  P: pause  ·  M: mute', W / 2, py + 424, 16, '#7a6650', 'center');
+
+  const bw = 330, bh = 48, bx = W / 2 - bw / 2, by = py + 448;
+  rr(bx + 3, by + 4, bw, bh, 16); ctx.fillStyle = 'rgba(43,35,53,0.2)'; ctx.fill();
+  rr(bx, by, bw, bh, 16); inkFill('#ffd45c', 3.5);
+  inkText('Start hopping  ·  Enter', W / 2, by + 25, 23, INK, 'center', null, 0);
+  clickables.push({ x: bx, y: by, w: bw, h: bh, fn: () => { reset(); scene = 'play'; sfxCross(); } });
+}
+function drawPause() {
+  const g = state;
+  drawWorld(g, paletteOf(g));
+  drawHud(g);
+  ctx.fillStyle = 'rgba(26,20,38,0.45)'; ctx.fillRect(0, 0, W, H);
+  const pw = 480, ph = 230, px = W / 2 - pw / 2, py = H / 2 - ph / 2;
+  rr(px + 5, py + 7, pw, ph, 24); ctx.fillStyle = 'rgba(20,14,30,0.3)'; ctx.fill();
+  rr(px, py, pw, ph, 24); inkFill(PAPER, 4);
+  inkText('PAUSED', W / 2, py + 70, 54, INK, 'center', null, 0);
+  text('P / Esc: resume', W / 2, py + 136, 22, INK, 'center');
+  text('Arrows / WASD hop  ·  1–4 season  ·  M mute', W / 2, py + 176, 16, '#5a493a', 'center');
+}
+function drawOver() {
+  const g = state;
+  drawWorld(g, paletteOf(g));
+  ctx.fillStyle = 'rgba(26,20,38,0.5)'; ctx.fillRect(0, 0, W, H);
+  const pw = 600, ph = 430, px = W / 2 - pw / 2, py = 140;
+  rr(px + 6, py + 8, pw, ph, 28); ctx.fillStyle = 'rgba(20,14,30,0.3)'; ctx.fill();
+  rr(px, py, pw, ph, 28); inkFill(PAPER, 4.5);
+  rr(px + 12, py + 12, pw - 24, ph - 24, 20); ctx.strokeStyle = PAPER_DARK; ctx.lineWidth = 3; ctx.stroke();
+  inkText('GAME OVER', W / 2, py + 76, 62, '#e0604a', 'center', INK, 9);
+  text(`Score: ${g.score}`, W / 2, py + 154, 36, INK, 'center');
+  if (g.newBest) inkText('NEW BEST!', W / 2, py + 206, 30, '#d18a12', 'center', INK, 6);
+  else text(`Best: ${g.best}`, W / 2, py + 206, 24, '#5a493a', 'center');
+  text(`Crossed ${g.crossings} road${g.crossings === 1 ? '' : 's'}  ·  reached level ${g.level}`, W / 2, py + 254, 20, '#5a493a', 'center');
+  text('Enter / R: play again   ·   T: title', W / 2, py + 326, 21, INK, 'center');
+  text('Arrows / WASD: hop   ·   1–4: season', W / 2, py + 366, 17, '#7a6650', 'center');
+}
+function drawFigures() {
+  clear('#fbf0d2');
+  const P = PALETTES.spring;
+  ctx.fillStyle = '#f2e4bc'; ctx.fillRect(0, 500, W, 220);
+  inkText('Pondbound — figures', W / 2, 48, 34, INK, 'center', null, 0);
+  const cards = [
+    { name: 'Frog', x: 230, y: 214, sc: 2.0, draw: (cx, cy) => drawFrogAt(cx, cy, 0, 1, 1, P, {}) },
+    { name: 'Car', x: 640, y: 214, sc: 1.5, draw: (cx, cy) => drawVehicle('car', cx, cy, 1, '#e2574c', 68, 38, P) },
+    { name: 'Van', x: 1050, y: 214, sc: 1.5, draw: (cx, cy) => drawVehicle('van', cx, cy, 1, '#e8b13c', 82, 42, P) },
+    { name: 'Truck', x: 230, y: 506, sc: 1.5, draw: (cx, cy) => drawVehicle('truck', cx, cy, 1, '#5f8fd0', 126, 44, P) },
+    { name: 'Bus', x: 640, y: 506, sc: 1.5, draw: (cx, cy) => drawVehicle('bus', cx, cy, 1, '#e8c34a', 108, 44, P) },
+    { name: 'Motorbike', x: 1050, y: 506, sc: 1.6, draw: (cx, cy) => drawVehicle('motorbike', cx, cy, 1, '#c94f4f', 44, 24, P) },
+  ];
+  for (const c of cards) {
+    const cw = 360, ch = 240;
+    rr(c.x - cw / 2 + 4, c.y - ch / 2 + 6, cw, ch, 24); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill();
+    rr(c.x - cw / 2, c.y - ch / 2, cw, ch, 24); inkFill('#fff8e6', 3);
+    rr(c.x - cw / 2 + 20, c.y - 46, cw - 40, 82, 16); inkFill(P.road, 2.5);
+    ctx.save();
+    rr(c.x - cw / 2 + 2, c.y - ch / 2 + 2, cw - 4, ch - 4, 22); ctx.clip();
+    ctx.save();
+    ctx.translate(c.x, c.y - 6); ctx.scale(c.sc, c.sc); ctx.translate(-c.x, -(c.y - 6));
+    c.draw(c.x, c.y - 6);
+    ctx.restore();
+    ctx.restore();
+    inkText(c.name, c.x, c.y + 86, 24, INK, 'center', null, 0);
+  }
+}
+
+// ---- Scenes ---------------------------------------------------------------------------
+function updatePlay(dt) {
+  const g = state;
+  g.t += dt;
+  if (pressed('Digit1')) changeSeason(g, 'spring');
+  if (pressed('Digit2')) changeSeason(g, 'summer');
+  if (pressed('Digit3')) changeSeason(g, 'autumn');
+  if (pressed('Digit4')) changeSeason(g, 'winter');
+  if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
+  let dir = null;
+  if (pressed('ArrowUp') || pressed('KeyW')) dir = 'up';
+  else if (pressed('ArrowDown') || pressed('KeyS')) dir = 'down';
+  else if (pressed('ArrowLeft') || pressed('KeyA')) dir = 'left';
+  else if (pressed('ArrowRight') || pressed('KeyD')) dir = 'right';
+  if (dir) queueDir(g, dir);
+  updateFade(g, dt);
+  updateWeather(g, dt);
+  updateTraffic(g, dt);
+  updateFrog(g, dt);
+  updatePopups(g, dt);
+  if (g.frog.safe > 0) g.frog.safe = Math.max(0, g.frog.safe - dt);
+  if (g.chainTimer > 0) {
+    g.chainTimer -= dt;
+    if (g.chainTimer <= 0) { g.chainTimer = 0; g.chain = 0; }
+  }
+  if (!g.dead) checkHazards(g);
+}
+let scene, state;
+const scenes = {
+  figures: {
+    update(dt) { state.t += dt; },
+    draw() { drawFigures(); },
+  },
+  title: {
+    update(dt) {
+      const g = attract;
+      g.t += dt;
+      updateFade(g, dt);
+      updateWeather(g, dt);
+      updateTraffic(g, dt);
+      idleFrog(g, dt);
+      if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; sfxCross(); return; }
+      if (pressed('ArrowLeft') || pressed('KeyA')) cycleDifficulty(-1);
+      if (pressed('ArrowRight') || pressed('KeyD')) cycleDifficulty(1);
+      if (pressed('Digit1')) changeSeason(g, 'spring');
+      if (pressed('Digit2')) changeSeason(g, 'summer');
+      if (pressed('Digit3')) changeSeason(g, 'autumn');
+      if (pressed('Digit4')) changeSeason(g, 'winter');
+    },
+    draw() { drawTitle(); },
+  },
+  play: {
+    update(dt) { updatePlay(dt); },
+    draw() { drawPlay(); },
+  },
+  pause: {
+    update() { if (pressed('KeyP') || pressed('Escape')) scene = 'play'; },
+    draw() { drawPause(); },
+  },
+  over: {
+    update() {
+      if (pressed('KeyR') || pressed('Enter')) { reset(); scene = 'play'; }
+      else if (pressed('KeyT')) goTitle();
+    },
+    draw() { drawOver(); },
+  },
+};
+
+// ---- Paper grain overlay ---------------------------------------------------------------
+let grainPattern = null;
+function makeGrain() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  const r = hashRand(999);
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = r() < 0.5 ? 'rgba(60,45,30,0.5)' : 'rgba(255,250,235,0.5)';
+    g.fillRect(Math.floor(r() * 128), Math.floor(r() * 128), 1 + Math.floor(r() * 1.4), 1);
+  }
+  grainPattern = ctx.createPattern(c, 'repeat');
+}
+
+// ---- Loop: fixed step, frame time clamped ---------------------------------------------
+function step() {
+  if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
+  scenes[scene].update(STEP); hit.clear();
+}
+let last, acc = 0, ALPHA = 1;
+function drawFrame() {
+  clickables = [];
+  scenes[scene].draw();
+  if (grainPattern) {
+    ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = grainPattern; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+}
+function tick() {
+  const now = clock.now();
+  acc += Math.min(now - last, 0.25); last = now;
+  while (acc >= STEP) { step(); acc -= STEP; }
+  ALPHA = acc / STEP;
+  drawFrame();
+}
+function frame() { tick(); requestAnimationFrame(frame); }
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+// ---- What a check can read and drive ---------------------------------------------------
+window.game = {
+  get scene() { return scene; },
+  get state() { return state; },
+  press(code) { hit.add(code); },
+  hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; },
+  step(n = 1, draw = true, alpha = 1) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) { ALPHA = alpha; drawFrame(); }
+  },
+};
+
+makeGrain();
+reset();
+attract = makeAttract();
+scene = params.get('scene') || 'title';
+last = clock.now();
+if (params.get('manual') === '1') drawFrame();
+else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+</body>
+</html>

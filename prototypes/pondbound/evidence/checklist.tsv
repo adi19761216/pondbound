@@ -1,0 +1,22 @@
+L1	pass	evidence/play.png	Hand-inked picture-book diorama: ink outlines on drawn frog/vehicles/props, spring mint + blossom palette with petals, paper grain overlay, cream UI panels; title.png and figures.png show the same style
+L2	pass	evidence/figures.png	Original frog and vehicles drawn in code, original UI and name Pondbound; Frogger/Crossy Road only supply the lane-crossing verb and readable silhouettes; nearest-game.txt written
+L3	pass	evidence/play.png	Static top-down single-screen view (W=1280 H=720 canvas scaled to fit window, fit() index.html:88); no camera movement
+F1	pass	evidence/play.png	Single-screen diorama: frog on bottom bank, pond far bank at top, two-way multilane roads with grassy medians and roadside props; every figure drawn (index.html:1116)
+F2	pass	index.html:548	Arrows/WASD hop one tile with 2-deep buffered queue (queueDir/startHop index.html:548-570), inset hitboxes via frogHitW/H and vehicleHitInset, squash-and-stretch hop in drawFrogWorld index.html:1054
+F3	pass	evidence/figures.png	Five vehicle kinds with distinct drawn silhouettes and distinct lengths/speeds (VEHICLES index.html:229, draw*Art 855-997), opposite-direction lanes split by median (genLanes index.html:270), recycling keeps gaps >= min gap (updateTraffic index.html:511)
+F4	pass	evidence/title.png	Easy/Normal/Hard selectable on title (drawTitle index.html:1214) and shown in HUD; diffParams/livesFor index.html:253 scale speed, gap and lives 5/3/2
+F5	pass	evidence/title.png	Four seasons with full palettes index.html:170, switchable on title and mid-play by keys 1-4 or HUD swatches, crossfade via changeSeason/updateFade index.html:412,731 and particle weather drawWeather index.html:470
+F6	pass	evidence/play.png	Frog-icon lives on HUD (2 of 3 shown after one death), safe respawn ring visible in play.png, extra life every extraLifeStep in addScore index.html:614, puff+safeTime in die index.html:672, best saved in loadBest/saveBest index.html:249-250, one-key restart on over screen index.html:1386
+F7	pass	evidence/play.png	HUD shows LEVEL and SCORE 25 from a close-call bonus; awardCloseCall index.html:626, completeCrossing index.html:636, combo multiplier index.html:267, level escalation lanes/speed/gap in genLanes/gapFor/laneSpeed index.html:253-306
+S1	pass	evidence/title.png	Difficulty levels fully playable in slice: Easy/Normal/Hard change speed, gaps and lives (index.html:253, config.js:29-37)
+S2	pass	evidence/title.png	Season switching fully playable in slice: four palettes, props and weather, switchable on title and during play with crossfade (index.html:170,412)
+M1	pass	evidence/title.png	Live attract diorama behind title: frog idles at bottom bank, traffic rolls across lanes, four season swatches sit beside Easy/Normal/Hard buttons (drawTitle index.html:1214, makeAttract index.html:392)
+M2	pass	index.html:1360	Enter or Space starts the run from the title scene; title.png shows "Start hopping · Enter"
+M3	pass	index.html:636	Level 1 has two-way lanes with wide normal gaps (genLanes index.html:270, gapFor index.html:263); landing squash in updateFrog/drawFrogWorld; first crossing pops CROSSING! score and addCelebration petals (index.html:636,652)
+M4	pass	index.html:267	Level 2 rebuilds faster (+7% via levelSpeedMult/speedRamp) and denser (gapRamp); Digit1-4 change season mid-play in updatePlay calling changeSeason with live crossfade
+M5	pass	index.html:626	Close call awards closeCallPoints 25 gold popup "CLOSE CALL +N" '#ffe066' before combo grows; play.png shows SCORE 25 from that bonus
+M6	not_assessed	-	Stray *(provisional)* marker line from the brief template; carries no game requirement
+C1	pass	index.html:270	Starting bank rows 9-10 carry no lanes so nothing harms the frog until the roads; trucks unlock at truckLevel 3 (config.js:41), gaps tighten per level via gapRamp (config.js:21)
+C2	pass	evidence/play.png	Death costs one life (livesFor 5/3/2), spawns puff and respawns frog on bottom bank with safeTime ring (play.png shows safe ring, 2/3 lives); at zero lives over scene compares/saves best and Enter/R restarts (die index.html:672, over scene index.html:1386)
+C3	pass	index.html:270	Later crossings add lanes up to lanesMax 7 with grassy medians, ramp speed with speedCap 2.0 and gap floor gapMinFactor 0.62; recycling in updateTraffic preserves at least minGap between vehicles
+C4	not_assessed	-	Stray *(provisional)* marker line from the brief template; carries no game requirement

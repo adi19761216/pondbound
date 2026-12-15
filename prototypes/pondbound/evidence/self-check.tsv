@@ -1,0 +1,43 @@
+time	2026-12-15 17:23:22
+keep	lines	0	pinned	0
+briefword	2D	unlisted	no shot at play.png
+checklist	L1	unlisted	-	Look: Bright hand-drawn picture-book cartoon, top-down 2D — a living pop-up diorama of a country road. Mood: vivid and inviting, gentle weather in the air. Each season repaints the whole scene: spring = fresh mint greens, blossom pink, drifting cherry petals; summer = sunlit emerald and warm gold, pale heat shimmer, fireflies; autumn = burnt orange, amber, russet, tumbling golden leaves; winter = blue-white snow, slate-lavender roads with slush edges, soft falling snow. Shapes: round, soft, slightly wobbly hand-inked shapes with one dark-ink outline weight — a squashy frog with big glossy eyes, chunky cheerful vehicles (round cars, boxy vans, long trucks, friendly buses, zippy motorbikes), each kind its own silhouette. Values: the frog is the brightest saturated green on screen; vehicles carry strong colour chips; asphalt stays in a calm dark value band so lanes read instantly. Palette roles: player = vivid lime/emerald; threat = red, mustard, teal, cream vehicles on blue-slate asphalt; ground = seasonal greens and earth; accent = warm cream UI with ink outlines. Detail on faces, foliage, roadside props (trees, bushes, flowers, lamp posts, puddles, snowdrifts) and weather particles; kept quiet behind the lanes. Soft flat shading with a subtle paper grain. Signature: the season crossfade — the live world melts from petals to snowfall while you play. Every figure drawn, no emoji, no plain circles. *(provisional)*	
+checklist	L2	unlisted	-	References: Frogger (the lane-crossing verb, escalating lanes), Crossy Road (chunky readable silhouettes, one-key hop clarity), picture-book seasonal dioramas (the living world). Original game: no Frogger or Crossy Road characters, art or UI. *(guessed)*	
+checklist	L3	unlisted	-	View: 2D · Camera: static top-down, one screen that fits the window.	
+checklist	F1	unlisted	-	Single-screen living 2D diorama: frog on the bottom bank, two-way multilane roads with grassy medians, far-bank goal; every figure drawn	
+checklist	F2	unlisted	-	Hop controls: arrow keys/WASD one tile, buffered early presses, fair inset hitbox, squash-and-stretch hop	
+checklist	F3	unlisted	-	Traffic: 5 vehicle kinds (car, van, truck, bus, motorbike) with distinct silhouettes, speeds and lengths; lanes alternate direction; gaps always remain crossable	
+checklist	F4	unlisted	-	Three difficulty levels — Easy / Normal / Hard — setting traffic speed, gap density and lives (5 / 3 / 2)	
+checklist	F5	unlisted	-	Four seasons — winter, spring, summer, autumn — switchable on the title screen and at any moment during play (keys 1–4 + on-screen swatches), repainting palette, props and weather with a smooth crossfade	
+checklist	F6	unlisted	-	Lives and game over: frog-icon lives, brief safe moment after respawn, extra life at a score threshold, one-key restart, best score saved and called out on game over	
+checklist	F7	unlisted	-	Score and escalation: close-call bonus pops, combo multiplier, level number on screen, crossings faster and busier with new lane patterns under a fair speed cap	
+checklist	S1	unlisted	-	difficulty levels · in the slice *(guessed)*	
+checklist	S2	unlisted	-	season switching (winter, spring, summer, autumn) · in the slice *(guessed)*	
+checklist	M1	unlisted	-	The title card is a live pond-side diorama: the frog idles on the bottom bank, traffic rolls past, and the four season names sit as painted swatches beside Easy / Normal / Hard.	
+checklist	M2	unlisted	-	One key starts the run.	
+checklist	M3	unlisted	-	The first lanes are two-way with wide, friendly gaps — the frog hops up with a little squash on each landing, and a first crossing lands in the far bank with a score pop and a rainbow of petals if it's spring.	
+checklist	M4	unlisted	-	Level 2 rebuilds the roads a touch faster; the player discovers the season keys turn the whole world around them mid-hop.	
+checklist	M5	unlisted	-	The hook pays off when they skim the bumper of a passing van and a golden "CLOSE CALL +25" pops over the lane — the game has shown them how to chase points, and that the world is theirs to repaint.	
+checklist	M6	unlisted	-	*(provisional)*	
+checklist	C1	unlisted	-	Nothing harms the frog in the first lane; the real first trouble arrives around a minute in, on level 3–4, when trucks enter and gaps tighten.	
+checklist	C2	unlisted	-	A collision costs one life (three on Normal, five on Easy, two on Hard), pops a puff, and sets the frog safe on the bottom bank again; at zero lives the run ends, the score is compared to the saved best, and one key starts over.	
+checklist	C3	unlisted	-	Later crossings introduce faster express lanes, medians to rest on, and denser traffic, ramping smoothly and capping so the lanes always keep a fair gap.	
+checklist	C4	unlisted	-	*(provisional)*	
+browser	HeadlessChrome/159.0.0.0
+scene	play	0	title
+scene	play	1	play
+digits	log	600 16px Georgia, "Times New Roman", serif	tabular	0
+digits	log	600 24px Georgia, "Times New Roman", serif	tabular	0
+digits	log	bold 24px Georgia, "Times New Roman", serif	tabular	0
+digits	log	bold 22px Georgia, "Times New Roman", serif	tabular	0
+measure	step-time	play	0.014	0.900	280
+lane	play	stop	4.7	122
+uncaught	play	0
+text	play	canvas	23,12,135,27	30.0	13.26	inside	SCORE 25
+text	play	canvas	24,37,85,48	22.5	7.55	inside	BEST 25
+text	play	canvas	590,12,689,27	30.0	13.26	inside	LEVEL 1
+text	play	canvas	604,37,676,48	22.5	7.55	inside	NORMAL
+text	play	canvas	880,43,925,53	19.5	7.55	inside	LIVES
+screen	play	drawn
+shot	play	prototypes/pondbound/evidence/play.png
+responds	changed	4

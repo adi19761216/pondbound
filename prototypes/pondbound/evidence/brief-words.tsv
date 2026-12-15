@@ -1,0 +1,6 @@
+2D	Top-down 2D single-screen diorama drawn on one canvas, no 3D or perspective	evidence/play.png
+frog	Bright green drawn frog with big glossy eyes, squash-and-stretch hop; lives shown as frog icons; figures scene draws it large	evidence/figures.png
+jumping across the multiline roads	Player frog hops one tile at a time bottom-to-top across 3–7 two-way road lanes separated by grassy medians and road markings	evidence/play.png
+multiline roads	Two-way traffic lanes (bottom lanes drive right, top lanes drive left) with dashed lane dividers, wobbly road edges and grassy medians	evidence/play.png
+difficulty levels	Title screen and HUD show Easy / Normal / Hard; each sets traffic speed, gap spacing and starting lives	evidence/title.png
+change to season (winter, spring, summer, autum)	Keys 1–4 and four on-screen swatches switch the whole palette, props and weather particles with a live crossfade during play	evidence/title.png
