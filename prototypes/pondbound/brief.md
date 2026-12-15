@@ -7,6 +7,7 @@ make ma 2D game of frog jumping across the multiline roads. There should be few 
 
 After play: make this game be playable on mobile devices
 After play: yes- do it — hold an on-screen arrow to keep hopping, and slide between arrows to steer smoothly like a joystick
+After play: the frog is moving too fast — make repeated moves slower
 
 **Pitch:** Hop one brave frog across two-way lanes of chunky traffic through a living four-season diorama — every crossing is a score, every season repaints the world beneath your feet. *(provisional)*
 

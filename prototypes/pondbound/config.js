@@ -9,7 +9,7 @@ window.CONFIG = {
 
   // Controls and feel
   hopTime: { value: 0.11, min: 0.04, max: 0.25, step: 0.01 },        // seconds per one-tile hop
-  holdRepeat: { value: 0.16, min: 0.06, max: 0.4, step: 0.01 },      // seconds between hops while an on-screen arrow is held
+  holdRepeat: { value: 0.28, min: 0.06, max: 0.5, step: 0.01 },      // seconds between hops while an on-screen arrow is held
   frogHitW: { value: 24, min: 10, max: 50, step: 2 },                // frog collision box width, px
   frogHitH: { value: 20, min: 8, max: 50, step: 2 },                 // frog collision box height, px
   vehicleHitInset: { value: 5, min: 0, max: 14, step: 1 },            // vehicle hit box inset from sprite, px
