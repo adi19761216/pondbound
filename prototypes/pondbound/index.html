@@ -9,36 +9,40 @@
 <meta name="theme-color" content="#12101a">
 <title>Pondbound</title>
 <style>
-  html, body { margin: 0; height: 100%; height: 100dvh; background: #12101a; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; height: 100dvh; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   body { font-variant-numeric: tabular-nums; }
   canvas { display: block; margin: 0 auto; touch-action: none; }
+  #barProbe { position: fixed; left: 0; bottom: 0; width: 0; height: calc(190px + env(safe-area-inset-bottom, 0px)); visibility: hidden; pointer-events: none; }
   #touch { position: fixed; inset: 0; z-index: 20; pointer-events: none; display: none; }
   body.touch #touch { display: block; }
   body.touch[data-scene="title"] #touch, body.touch[data-scene="over"] #touch, body.touch[data-scene="figures"] #touch { display: none; }
-  #dpad { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px); gap: 4px; pointer-events: auto; touch-action: none; }
-  #dpad .tbtn { width: 42px; height: 42px; }
-  #dpad .up { grid-area: 1 / 2; } #dpad .left { grid-area: 2 / 1; } #dpad .right { grid-area: 2 / 3; } #dpad .down { grid-area: 3 / 2; }
-  #touchRight { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
-  #seasons, #systemBtns { display: flex; gap: 6px; pointer-events: none; }
-  .tbtn { width: 42px; height: 42px; padding: 0; border: 3px solid #2b2335; border-radius: 13px; background: rgba(255,248,230,0.94); color: #2b2335; box-shadow: 0 3px 0 rgba(43,35,53,0.35); display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; pointer-events: auto; }
-  .tbtn svg { width: 24px; height: 24px; display: block; pointer-events: none; }
-  .tbtn:active, .tbtn.down { transform: translateY(2px); box-shadow: 0 1px 0 rgba(43,35,53,0.35); background: #ffd45c; }
+  #dpad { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 50px); gap: 4px; padding: 6px; background: #000; border-radius: 18px; pointer-events: auto; touch-action: none; }
+  #dpad .tbtn { width: 50px; height: 50px; }
+  #dpad .up { grid-column: 2; grid-row: 1; } #dpad .left { grid-column: 1; grid-row: 2; } #dpad .right { grid-column: 3; grid-row: 2; } #dpad .down { grid-column: 2; grid-row: 3; }
+  #touchRight { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 6px; background: #000; border-radius: 18px; pointer-events: none; }
+  #seasons { display: grid; grid-template-columns: repeat(2, 50px); gap: 6px; pointer-events: none; }
+  #systemBtns { display: flex; gap: 6px; pointer-events: none; }
+  .tbtn { width: 50px; height: 50px; padding: 0; border: 3px solid #2b2335; border-radius: 15px; background: rgba(255,248,230,0.96); color: #2b2335; box-shadow: 0 3px 0 rgba(43,35,53,0.35); display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; pointer-events: auto; }
+  .tbtn svg { width: 28px; height: 28px; display: block; pointer-events: none; }
+  .tbtn:active, .tbtn.pressed { transform: translateY(2px); box-shadow: 0 1px 0 rgba(43,35,53,0.35); background: #ffd45c; }
   .tbtn[data-season="spring"] { background: #ffc9dc; } .tbtn[data-season="summer"] { background: #ffe57a; } .tbtn[data-season="autumn"] { background: #f6a95c; } .tbtn[data-season="winter"] { background: #cfe4ff; }
   #btnPause .play-ico { display: none; } #btnPause.is-paused .pause-ico { display: none; } #btnPause.is-paused .play-ico { display: block; }
   #btnMute .mute-mark { display: none; } #btnMute.muted .mute-mark { display: block; } #btnMute.muted .wave { display: none; }
   body.touch[data-scene="pause"] #dpad, body.touch[data-scene="pause"] #seasons { visibility: hidden; }
   @media (orientation: landscape) and (max-height: 520px) {
-    #dpad { grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); }
-    #dpad .tbtn { width: 38px; height: 38px; }
-    .tbtn { width: 36px; height: 36px; border-width: 2.5px; border-radius: 11px; }
-    .tbtn svg { width: 20px; height: 20px; }
-    #touchRight { gap: 5px; } #seasons, #systemBtns { gap: 4px; }
-    #touch .tbtn { opacity: 0.8; } #touch .tbtn:active { opacity: 1; }
+    #dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 4px; padding: 5px; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); border-radius: 15px; }
+    #dpad .tbtn { width: 44px; height: 44px; }
+    #touchRight { padding: 5px; gap: 5px; right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); border-radius: 15px; }
+    #seasons { grid-template-columns: repeat(4, 44px); gap: 4px; }
+    #systemBtns { gap: 4px; }
+    .tbtn { width: 44px; height: 44px; border-width: 2.5px; border-radius: 13px; }
+    .tbtn svg { width: 24px; height: 24px; }
   }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="barProbe"></div>
 <div id="touch">
   <div id="dpad">
     <button type="button" class="tbtn up" data-hop="up" aria-label="Hop up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 L20.5 15 H14.6 V20 H9.4 V15 H3.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
@@ -114,13 +118,21 @@ function wantsTouchUI() {
     (window.matchMedia && matchMedia('(pointer: coarse)').matches);
 }
 function isPortrait() { return innerHeight > innerWidth * 1.05; }
+function barHeight() {
+  const el = document.getElementById('barProbe');
+  if (!el) return 0;
+  const h = el.getBoundingClientRect().height;
+  return h > 0 ? h : 190;
+}
 function layoutCols() {
   if (params.get('scene') === 'figures') return 16;
-  if (!isPortrait()) return 16;
-  const ctrl = wantsTouchUI() ? Math.min(176, Math.round(innerHeight * 0.24)) : 0;
-  const availH = Math.max(240, innerHeight - ctrl);
-  const fitCols = Math.round((innerWidth / availH) * (H / COL_W));
-  return Math.max(6, Math.min(10, fitCols));
+  if (!wantsTouchUI()) return 16;
+  const ctrl = isPortrait() ? barHeight() : 0;
+  const availW = Math.max(160, innerWidth);
+  const availH = Math.max(160, innerHeight - ctrl);
+  const aspect = availW / availH;
+  const cols = Math.round(aspect * 720 / COL_W);
+  return Math.max(4, Math.min(24, cols));
 }
 function rebuildWorld(g) {
   if (!g) return;
@@ -131,7 +143,10 @@ function rebuildWorld(g) {
     g.frog.col = col; g.frog.x = colX(col); g.frog.y = rowCenterY(g.frog.row);
     g.frog.hop = null; g.frog.queue.length = 0;
   }
-  for (const p of g.weather) if (p.x > W) p.x = wrng() * W;
+  for (const p of g.weather) {
+    if (p.x > W) p.x = wrng() * W;
+    if (p.y > H) p.y = wrng() * H;
+  }
   for (const p of g.popups) p.x = Math.max(150, Math.min(W - 150, p.x));
 }
 function applyLayout(nw, nc) {
@@ -148,19 +163,28 @@ function fit() {
   const portrait = isPortrait();
   const cols = layoutCols();
   applyLayout(cols * COL_W, cols);
-  const ctrl = portrait && touch ? Math.min(176, Math.round(innerHeight * 0.24)) : 0;
-  const availH = innerHeight - ctrl;
-  const k = portrait ? Math.min(innerWidth / W, availH / H) : Math.min(innerWidth / W, innerHeight / H);
-  const s = PIXEL ? Math.max(1, Math.floor(k)) : k;
+  const ctrl = touch && portrait ? barHeight() : 0;
+  const availH = Math.max(120, innerHeight - ctrl);
+  const k = Math.min(innerWidth / W, availH / H);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const r = PIXEL ? 1 : s * dpr;
-  canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
-  canvas.style.width = Math.round(W * s) + 'px'; canvas.style.height = Math.round(H * s) + 'px';
-  canvas.style.marginTop = portrait
-    ? Math.max(0, Math.floor((availH - H * s) / 2)) + 'px'
-    : Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
+  if (touch) {
+    // touch layouts fill their area edge to edge; the column count keeps the stretch tiny
+    const sx = innerWidth / W, sy = availH / H;
+    const rx = PIXEL ? 1 : sx * dpr, ry = PIXEL ? 1 : sy * dpr;
+    canvas.width = Math.round(W * rx); canvas.height = Math.round(H * ry);
+    canvas.style.width = Math.round(W * sx) + 'px'; canvas.style.height = Math.round(H * sy) + 'px';
+    canvas.style.marginTop = '0px';
+    ctx.setTransform(rx, 0, 0, ry, 0, 0);
+  } else {
+    const s = PIXEL ? Math.max(1, Math.floor(k)) : k;
+    const r = PIXEL ? 1 : s * dpr;
+    canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
+    canvas.style.width = Math.round(W * s) + 'px'; canvas.style.height = Math.round(H * s) + 'px';
+    canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+  }
   canvas.style.imageRendering = PIXEL ? 'pixelated' : 'auto';
-  ctx.setTransform(r, 0, 0, r, 0, 0); ctx.imageSmoothingEnabled = !PIXEL;
+  ctx.imageSmoothingEnabled = !PIXEL;
 }
 addEventListener('resize', fit);
 function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
@@ -219,7 +243,7 @@ let swipe = null;
 const padHeld = { id: null, dir: null, wait: 0 };
 function setPadHighlight(dir) {
   for (const b of document.querySelectorAll('#dpad [data-hop]')) {
-    b.classList.toggle('down', b.dataset.hop === dir);
+    b.classList.toggle('pressed', b.dataset.hop === dir);
   }
 }
 function clearPadHeld() {
@@ -1359,12 +1383,13 @@ function drawHud(g) {
   else text(g.difficulty.toUpperCase(), W / 2, 44, 16, '#5a493a', 'center');
   const maxIcons = 6;
   const shown = Math.min(g.lives, maxIcons);
-  for (let i = 0; i < shown; i++) drawFrogIcon(880 + i * 28, 27, 0.85);
-  if (g.lives > maxIcons) inkText(`+${g.lives - maxIcons}`, 880 + maxIcons * 28, 28, 17, INK, 'left', null, 0);
-  text('LIVES', 880, 49, 15, '#5a493a', 'left');
+  const livesX = W - 400;
+  for (let i = 0; i < shown; i++) drawFrogIcon(livesX + i * 28, 27, 0.85);
+  if (g.lives > maxIcons) inkText(`+${g.lives - maxIcons}`, livesX + maxIcons * 28, 28, 17, INK, 'left', null, 0);
+  text('LIVES', livesX, 49, 15, '#5a493a', 'left');
   for (let i = 0; i < SEASON_KEYS.length; i++) {
     const s = SEASON_KEYS[i];
-    const cx = 1118 + i * 40, cy = 30;
+    const cx = W - 42 - (SEASON_KEYS.length - 1 - i) * 40, cy = 30;
     drawSeasonChip(cx, cy, s, g.season === s, 15);
     clickables.push({ x: cx - 19, y: 8, w: 38, h: 44, fn: () => changeSeason(g, s) });
   }
