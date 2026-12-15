@@ -15,55 +15,92 @@
   html, body { margin: 0; height: 100%; height: 100dvh; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   body { font-variant-numeric: tabular-nums; }
   canvas { display: block; margin: 0 auto; touch-action: none; }
-  #barProbe { position: fixed; left: 0; bottom: 0; width: 0; height: calc(190px + env(safe-area-inset-bottom, 0px)); visibility: hidden; pointer-events: none; }
+  :root { --edge-l: max(12px, env(safe-area-inset-left, 0px)); --edge-r: max(12px, env(safe-area-inset-right, 0px)); --edge-b: max(10px, env(safe-area-inset-bottom, 0px)); --edge-t: max(10px, env(safe-area-inset-top, 0px)); }
+  #touch, #touch * { box-sizing: border-box; }
   #touch { position: fixed; inset: 0; z-index: 20; pointer-events: none; display: none; }
   body.touch #touch { display: block; }
   body.touch[data-scene="title"] #touch, body.touch[data-scene="over"] #touch, body.touch[data-scene="figures"] #touch { display: none; }
-  #dpad { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 50px); gap: 4px; padding: 6px; background: #000; border-radius: 18px; pointer-events: auto; touch-action: none; }
+  .ctrl-surface { background: transparent; border-radius: 18px; }
+  body[data-pad-bg="black"] .ctrl-surface { background: #000; }
+  body[data-pad-bg="cream"] .ctrl-surface { background: rgba(251,240,210,0.95); }
+  body[data-pad-bg="slate"] .ctrl-surface { background: rgba(43,35,53,0.94); }
+  #dpad { position: absolute; bottom: var(--edge-b); display: grid; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 50px); gap: 4px; padding: 6px; border-radius: 18px; pointer-events: auto; touch-action: none; }
+  body[data-pad-side="left"] #dpad, body:not([data-pad-side]) #dpad { left: var(--edge-l); right: auto; }
+  body[data-pad-side="right"] #dpad { right: var(--edge-r); left: auto; }
   #dpad .tbtn { width: 50px; height: 50px; }
   #dpad .up { grid-column: 2; grid-row: 1; } #dpad .left { grid-column: 1; grid-row: 2; } #dpad .right { grid-column: 3; grid-row: 2; } #dpad .down { grid-column: 2; grid-row: 3; }
-  #touchRight { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 6px; background: #000; border-radius: 18px; pointer-events: none; }
-  #seasons { display: grid; grid-template-columns: repeat(2, 50px); gap: 6px; pointer-events: none; }
-  #systemBtns { display: flex; gap: 6px; pointer-events: none; }
-  .tbtn { width: 50px; height: 50px; padding: 0; border: 3px solid #2b2335; border-radius: 15px; background: rgba(255,248,230,0.96); color: #2b2335; box-shadow: 0 3px 0 rgba(43,35,53,0.35); display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; pointer-events: auto; }
+  #btnMenu { position: absolute; top: var(--edge-t); right: var(--edge-r); z-index: 3; }
+  body.menu-open #btnMenu, body.settings-open #btnMenu { background: #ffd45c; }
+  #optionsPanel { position: absolute; top: calc(var(--edge-t) + 56px); right: var(--edge-r); display: none; flex-direction: column; align-items: center; gap: 8px; padding: 6px; border-radius: 18px; pointer-events: auto; max-height: calc(100dvh - var(--edge-t) - 64px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  body.menu-open #optionsPanel { display: flex; }
+  body.settings-open #optionsPanel { display: none; }
+  #settingsPanel { position: absolute; top: calc(var(--edge-t) + 56px); right: var(--edge-r); display: none; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; pointer-events: auto; width: 250px; max-width: calc(100vw - 24px); }
+  body.settings-open #settingsPanel { display: flex; }
+  .setTitle { align-self: center; font: 700 13px Georgia, "Times New Roman", serif; letter-spacing: 1px; color: #2b2335; background: rgba(255,248,230,0.96); border: 2px solid #2b2335; border-radius: 10px; padding: 3px 10px; }
+  .setLabel { align-self: center; font: 700 10px Georgia, "Times New Roman", serif; letter-spacing: 1px; color: #2b2335; background: rgba(255,248,230,0.96); border: 2px solid #2b2335; border-radius: 10px; padding: 3px 10px; }
+  .setRow { display: flex; gap: 6px; justify-content: center; }
+  .tbtn { width: 50px; height: 50px; padding: 0; border: 3px solid #2b2335; border-radius: 15px; background: rgba(255,248,230,0.96); color: #2b2335; box-shadow: 0 3px 0 rgba(43,35,53,0.35); display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; pointer-events: auto; font: 700 15px Georgia, "Times New Roman", serif; }
   .tbtn svg { width: 28px; height: 28px; display: block; pointer-events: none; }
   .tbtn:active, .tbtn.pressed { transform: translateY(2px); box-shadow: 0 1px 0 rgba(43,35,53,0.35); background: #ffd45c; }
   .tbtn[data-season="spring"] { background: #ffc9dc; } .tbtn[data-season="summer"] { background: #ffe57a; } .tbtn[data-season="autumn"] { background: #f6a95c; } .tbtn[data-season="winter"] { background: #cfe4ff; }
+  .tbtn.active { outline: 3px solid #64d446; outline-offset: 2px; }
+  .setBtn { width: auto; min-width: 92px; padding: 0 12px; }
+  .backBtn { width: 100%; }
+  .bgBtn[data-bg="transparent"] { background: linear-gradient(45deg, #9a9a9a 25%, transparent 25%, transparent 75%, #9a9a9a 75%) 0 0 / 12px 12px, linear-gradient(45deg, #9a9a9a 25%, #f4f4f4 25%, #f4f4f4 75%, #9a9a9a 75%) 6px 6px / 12px 12px; }
+  .bgBtn[data-bg="black"] { background: #000; }
+  .bgBtn[data-bg="cream"] { background: #fbf0d2; }
+  .bgBtn[data-bg="slate"] { background: #2b2335; }
   #btnPause .play-ico { display: none; } #btnPause.is-paused .pause-ico { display: none; } #btnPause.is-paused .play-ico { display: block; }
   #btnMute .mute-mark { display: none; } #btnMute.muted .mute-mark { display: block; } #btnMute.muted .wave { display: none; }
-  body.touch[data-scene="pause"] #dpad, body.touch[data-scene="pause"] #seasons { visibility: hidden; }
+  body.touch[data-scene="pause"] #dpad { visibility: hidden; }
   @media (orientation: landscape) and (max-height: 520px) {
-    #dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 4px; padding: 5px; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); border-radius: 15px; }
+    :root { --edge-l: max(8px, env(safe-area-inset-left, 0px)); --edge-r: max(8px, env(safe-area-inset-right, 0px)); --edge-b: max(8px, env(safe-area-inset-bottom, 0px)); --edge-t: max(8px, env(safe-area-inset-top, 0px)); }
+    #dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 4px; padding: 5px; border-radius: 15px; }
     #dpad .tbtn { width: 44px; height: 44px; }
-    #touchRight { padding: 5px; gap: 5px; right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); border-radius: 15px; }
-    #seasons { grid-template-columns: repeat(4, 44px); gap: 4px; }
-    #systemBtns { gap: 4px; }
+    #btnMenu { width: 44px; height: 44px; }
+    #optionsPanel { top: calc(var(--edge-t) + 47px); gap: 3px; padding: 2px; border-radius: 15px; max-height: calc(100dvh - var(--edge-t) - 49px); }
+    #settingsPanel { top: calc(var(--edge-t) + 50px); gap: 6px; padding: 8px; border-radius: 15px; width: 208px; }
     .tbtn { width: 44px; height: 44px; border-width: 2.5px; border-radius: 13px; }
     .tbtn svg { width: 24px; height: 24px; }
+    .setBtn { min-width: 78px; font-size: 13px; }
+    .setRow { gap: 4px; }
   }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="barProbe"></div>
 <div id="touch">
-  <div id="dpad">
+  <div id="dpad" class="ctrl-surface">
     <button type="button" class="tbtn up" data-hop="up" aria-label="Hop up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 L20.5 15 H14.6 V20 H9.4 V15 H3.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
     <button type="button" class="tbtn left" data-hop="left" aria-label="Hop left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 L15 3.5 V9.4 H20 V14.6 H15 V20.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
     <button type="button" class="tbtn right" data-hop="right" aria-label="Hop right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12 L9 3.5 V9.4 H4 V14.6 H9 V20.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
     <button type="button" class="tbtn down" data-hop="down" aria-label="Hop down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 L3.5 9 H9.4 V4 H14.6 V9 H20.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
   </div>
-  <div id="touchRight">
-    <div id="seasons">
-      <button type="button" class="tbtn" data-season="spring" aria-label="Spring"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#fff7d6" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"><ellipse cx="12" cy="5.6" rx="3.2" ry="4.2"/><ellipse cx="12" cy="18.4" rx="3.2" ry="4.2"/><ellipse cx="5.6" cy="12" rx="4.2" ry="3.2"/><ellipse cx="18.4" cy="12" rx="4.2" ry="3.2"/><circle cx="12" cy="12" r="2.4" fill="#ffd45c"/></g></svg></button>
-      <button type="button" class="tbtn" data-season="summer" aria-label="Summer"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2b2335" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="#ffd45c"/><path d="M12 3 V5 M12 19 V21 M3 12 H5 M19 12 H21 M5.6 5.6 L7 7 M17 17 L18.4 18.4 M18.4 5.6 L17 7 M7 17 L5.6 18.4"/></g></svg></button>
-      <button type="button" class="tbtn" data-season="autumn" aria-label="Autumn"><svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#2b2335" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 17 C5 8 12 4 19 5 C19 12 15 19 6 18 Z" fill="#fff3d6"/><path d="M5.5 18.5 L14 10 M9 14 L8.5 9.5 M11.5 11.5 L16 12" fill="none" stroke-width="1.8"/></g></svg></button>
-      <button type="button" class="tbtn" data-season="winter" aria-label="Winter"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2b2335" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 V21 M5 7.5 L19 16.5 M19 7.5 L5 16.5"/><path d="M10 5.5 L12 3 L14 5.5 M10 18.5 L12 21 L14 18.5"/></g></svg></button>
+  <button type="button" class="tbtn" id="btnMenu" aria-label="Options" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2b2335" stroke-width="3" stroke-linecap="round"><path d="M4.5 7 H19.5 M4.5 12 H19.5 M4.5 17 H19.5"/></g></svg></button>
+  <div id="optionsPanel" class="ctrl-surface" aria-hidden="true">
+    <button type="button" class="tbtn" data-season="spring" aria-label="Spring"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#fff7d6" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"><ellipse cx="12" cy="5.6" rx="3.2" ry="4.2"/><ellipse cx="12" cy="18.4" rx="3.2" ry="4.2"/><ellipse cx="5.6" cy="12" rx="4.2" ry="3.2"/><ellipse cx="18.4" cy="12" rx="4.2" ry="3.2"/><circle cx="12" cy="12" r="2.4" fill="#ffd45c"/></g></svg></button>
+    <button type="button" class="tbtn" data-season="summer" aria-label="Summer"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2b2335" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="#ffd45c"/><path d="M12 3 V5 M12 19 V21 M3 12 H5 M19 12 H21 M5.6 5.6 L7 7 M17 17 L18.4 18.4 M18.4 5.6 L17 7 M7 17 L5.6 18.4"/></g></svg></button>
+    <button type="button" class="tbtn" data-season="autumn" aria-label="Autumn"><svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#2b2335" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 17 C5 8 12 4 19 5 C19 12 15 19 6 18 Z" fill="#fff3d6"/><path d="M5.5 18.5 L14 10 M9 14 L8.5 9.5 M11.5 11.5 L16 12" fill="none" stroke-width="1.8"/></g></svg></button>
+    <button type="button" class="tbtn" data-season="winter" aria-label="Winter"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2b2335" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 V21 M5 7.5 L19 16.5 M19 7.5 L5 16.5"/><path d="M10 5.5 L12 3 L14 5.5 M10 18.5 L12 21 L14 18.5"/></g></svg></button>
+    <button type="button" class="tbtn" id="btnMute" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z" fill="#2b2335" stroke="#2b2335" stroke-width="1.6" stroke-linejoin="round"/><path class="wave" d="M15.2 9 C17 10.6 17 13.4 15.2 15 M17.8 6.8 C20.6 9.6 20.6 14.4 17.8 17.2" fill="none" stroke="#2b2335" stroke-width="2" stroke-linecap="round"/><path class="mute-mark" d="M15.5 9.5 L20 14.5 M20 9.5 L15.5 14.5" fill="none" stroke="#e0604a" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <button type="button" class="tbtn" id="btnPause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="pause-ico"><rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="#2b2335"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="#2b2335"/></g><path class="play-ico" d="M8 5.5 L19 12 L8 18.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="tbtn" id="btnSettings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2b2335" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3 V5.5 M12 18.5 V21 M3 12 H5.5 M18.5 12 H21 M5.6 5.6 L7.4 7.4 M16.6 16.6 L18.4 18.4 M18.4 5.6 L16.6 7.4 M7.4 16.6 L5.6 18.4"/></g></svg></button>
+  </div>
+  <div id="settingsPanel" class="ctrl-surface" aria-hidden="true">
+    <div class="setTitle">SETTINGS</div>
+    <div class="setLabel">PAD SIDE</div>
+    <div class="setRow">
+      <button type="button" class="tbtn setBtn" id="btnSideLeft" aria-label="Pad on left">Left</button>
+      <button type="button" class="tbtn setBtn" id="btnSideRight" aria-label="Pad on right">Right</button>
     </div>
-    <div id="systemBtns">
-      <button type="button" class="tbtn" id="btnMute" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z" fill="#2b2335" stroke="#2b2335" stroke-width="1.6" stroke-linejoin="round"/><path class="wave" d="M15.2 9 C17 10.6 17 13.4 15.2 15 M17.8 6.8 C20.6 9.6 20.6 14.4 17.8 17.2" fill="none" stroke="#2b2335" stroke-width="2" stroke-linecap="round"/><path class="mute-mark" d="M15.5 9.5 L20 14.5 M20 9.5 L15.5 14.5" fill="none" stroke="#e0604a" stroke-width="2.4" stroke-linecap="round"/></svg></button>
-      <button type="button" class="tbtn" id="btnPause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="pause-ico"><rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="#2b2335"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="#2b2335"/></g><path class="play-ico" d="M8 5.5 L19 12 L8 18.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
+    <div class="setLabel">BACKGROUND</div>
+    <div class="setRow">
+      <button type="button" class="tbtn bgBtn" data-bg="transparent" aria-label="Transparent"></button>
+      <button type="button" class="tbtn bgBtn" data-bg="black" aria-label="Black"></button>
+      <button type="button" class="tbtn bgBtn" data-bg="cream" aria-label="Cream"></button>
+      <button type="button" class="tbtn bgBtn" data-bg="slate" aria-label="Slate"></button>
     </div>
+    <button type="button" class="tbtn backBtn" id="btnBackOptions" aria-label="Back">Back</button>
   </div>
 </div>
 <script src="config.js"></script>
@@ -166,18 +203,12 @@ if (document.addEventListener) {
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 }
-function barHeight() {
-  const el = document.getElementById('barProbe');
-  if (!el) return 0;
-  const h = el.getBoundingClientRect().height;
-  return h > 0 ? h : 190;
-}
+let hudReserve = 0;
 function layoutCols() {
   if (params.get('scene') === 'figures') return 16;
   if (!wantsTouchUI()) return 16;
-  const ctrl = isPortrait() ? barHeight() : 0;
   const availW = Math.max(160, innerWidth);
-  const availH = Math.max(160, innerHeight - ctrl);
+  const availH = Math.max(160, innerHeight);
   const aspect = availW / availH;
   const cols = Math.round(aspect * 720 / COL_W);
   return Math.max(4, Math.min(24, cols));
@@ -208,22 +239,21 @@ function fit() {
   const touch = wantsTouchUI();
   touchUI = touch;
   document.body.classList.toggle('touch', touch);
-  const portrait = isPortrait();
   const cols = layoutCols();
   applyLayout(cols * COL_W, cols);
-  const ctrl = touch && portrait ? barHeight() : 0;
-  const availH = Math.max(120, innerHeight - ctrl);
-  const k = Math.min(innerWidth / W, availH / H);
+  const k = Math.min(innerWidth / W, innerHeight / H);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   if (touch) {
-    // touch layouts fill their area edge to edge; the column count keeps the stretch tiny
-    const sx = innerWidth / W, sy = availH / H;
+    // touch layouts fill the whole screen edge to edge; column count keeps the stretch tiny
+    const sx = innerWidth / W, sy = innerHeight / H;
+    hudReserve = Math.ceil(66 / sx);
     const rx = PIXEL ? 1 : sx * dpr, ry = PIXEL ? 1 : sy * dpr;
     canvas.width = Math.round(W * rx); canvas.height = Math.round(H * ry);
     canvas.style.width = Math.round(W * sx) + 'px'; canvas.style.height = Math.round(H * sy) + 'px';
     canvas.style.marginTop = '0px';
     ctx.setTransform(rx, 0, 0, ry, 0, 0);
   } else {
+    hudReserve = 0;
     const s = PIXEL ? Math.max(1, Math.floor(k)) : k;
     const r = PIXEL ? 1 : s * dpr;
     canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
@@ -300,11 +330,45 @@ function clearPadHeld() {
   padHeld.id = null; padHeld.dir = null; padHeld.wait = 0;
   setPadHighlight(null);
 }
+// Mobile control preferences: nav side, panel background, collapsible options menu
+const BG_CHOICES = ['transparent', 'black', 'cream', 'slate'];
+const prefs = { side: 'left', bg: 'transparent', menu: false, settings: false };
+try {
+  const saved = JSON.parse(localStorage.getItem('pondbound.controls.v1') || '{}');
+  if (saved.side === 'left' || saved.side === 'right') prefs.side = saved.side;
+  if (BG_CHOICES.indexOf(saved.bg) >= 0) prefs.bg = saved.bg;
+} catch (e) { /* private mode or bad JSON */ }
+function savePrefs() {
+  try { localStorage.setItem('pondbound.controls.v1', JSON.stringify({ side: prefs.side, bg: prefs.bg })); } catch (e) { /* ignore */ }
+}
+function applyPrefs() {
+  document.body.dataset.padSide = prefs.side;
+  document.body.dataset.padBg = prefs.bg;
+  document.body.classList.toggle('menu-open', prefs.menu);
+  document.body.classList.toggle('settings-open', prefs.menu && prefs.settings);
+  const bm = document.getElementById('btnMenu');
+  if (bm) bm.setAttribute('aria-expanded', prefs.menu ? 'true' : 'false');
+  const sl = document.getElementById('btnSideLeft'), sr = document.getElementById('btnSideRight');
+  if (sl) sl.classList.toggle('active', prefs.side === 'left');
+  if (sr) sr.classList.toggle('active', prefs.side === 'right');
+  for (const b of document.querySelectorAll('#settingsPanel .bgBtn')) {
+    b.classList.toggle('active', b.dataset.bg === prefs.bg);
+  }
+  const op = document.getElementById('optionsPanel'), sp = document.getElementById('settingsPanel');
+  if (op) op.setAttribute('aria-hidden', prefs.menu && !prefs.settings ? 'false' : 'true');
+  if (sp) sp.setAttribute('aria-hidden', prefs.menu && prefs.settings ? 'false' : 'true');
+}
+function setMenu(open, settings) {
+  prefs.menu = !!open;
+  prefs.settings = !!open && !!settings;
+  applyPrefs();
+}
 addEventListener('pointerdown', e => {
   startAudio();
   if (e.pointerType === 'touch') enableTouch();
   if (e.isTrusted && isLandscapeTouch() && !fsDismissed && !fullscreenElement()) requestGameFullscreen();
   if (e.target && e.target.closest && e.target.closest('#touch')) return;
+  if (prefs.menu) setMenu(false, false);
   const rect = canvas.getBoundingClientRect();
   if (!rect.width) return;
   const x = (e.clientX - rect.left) * (W / rect.width);
@@ -1417,13 +1481,16 @@ function drawHud(g) {
     else text(g.difficulty.toUpperCase(), W / 2, 42, 13, '#5a493a', 'center');
     const maxIcons = 6;
     const shown = Math.min(g.lives, maxIcons);
-    for (let i = 0; i < shown; i++) drawFrogIcon(W - 18 - i * 20, 42, 0.6);
-    if (g.lives > maxIcons) inkText(`+${g.lives - maxIcons}`, W - 18 - maxIcons * 20 - 2, 42, 13, INK, 'right', null, 0);
-    for (let i = 0; i < SEASON_KEYS.length; i++) {
-      const s = SEASON_KEYS[i];
-      const cx = W - 18 - (SEASON_KEYS.length - 1 - i) * 30, cy = 19;
-      drawSeasonChip(cx, cy, s, g.season === s, 12);
-      clickables.push({ x: cx - 15, y: 2, w: 30, h: 34, fn: () => changeSeason(g, s) });
+    const rightEdge = W - 18 - (touchUI ? hudReserve : 0);
+    for (let i = 0; i < shown; i++) drawFrogIcon(rightEdge - i * 20, 42, 0.6);
+    if (g.lives > maxIcons) inkText(`+${g.lives - maxIcons}`, rightEdge - maxIcons * 20 - 2, 42, 13, INK, 'right', null, 0);
+    if (!touchUI) {
+      for (let i = 0; i < SEASON_KEYS.length; i++) {
+        const s = SEASON_KEYS[i];
+        const cx = W - 18 - (SEASON_KEYS.length - 1 - i) * 30, cy = 19;
+        drawSeasonChip(cx, cy, s, g.season === s, 12);
+        clickables.push({ x: cx - 15, y: 2, w: 30, h: 34, fn: () => changeSeason(g, s) });
+      }
     }
     return;
   }
@@ -1434,15 +1501,17 @@ function drawHud(g) {
   else text(g.difficulty.toUpperCase(), W / 2, 44, 16, '#5a493a', 'center');
   const maxIcons = 6;
   const shown = Math.min(g.lives, maxIcons);
-  const livesX = W - 400;
+  const livesX = touchUI ? W - hudReserve - 168 : W - 400;
   for (let i = 0; i < shown; i++) drawFrogIcon(livesX + i * 28, 27, 0.85);
   if (g.lives > maxIcons) inkText(`+${g.lives - maxIcons}`, livesX + maxIcons * 28, 28, 17, INK, 'left', null, 0);
   text('LIVES', livesX, 49, 15, '#5a493a', 'left');
-  for (let i = 0; i < SEASON_KEYS.length; i++) {
-    const s = SEASON_KEYS[i];
-    const cx = W - 42 - (SEASON_KEYS.length - 1 - i) * 40, cy = 30;
-    drawSeasonChip(cx, cy, s, g.season === s, 15);
-    clickables.push({ x: cx - 19, y: 8, w: 38, h: 44, fn: () => changeSeason(g, s) });
+  if (!touchUI) {
+    for (let i = 0; i < SEASON_KEYS.length; i++) {
+      const s = SEASON_KEYS[i];
+      const cx = W - 42 - (SEASON_KEYS.length - 1 - i) * 40, cy = 30;
+      drawSeasonChip(cx, cy, s, g.season === s, 15);
+      clickables.push({ x: cx - 19, y: 8, w: 38, h: 44, fn: () => changeSeason(g, s) });
+    }
   }
 }
 function drawPlay() {
@@ -1465,10 +1534,11 @@ function drawTitle() {
   rr(px, py, pw, ph, 30); inkFill(PAPER, 4.5);
   rr(px + 12, py + 12, pw - 24, ph - 24, 21); ctx.strokeStyle = PAPER_DARK; ctx.lineWidth = 3; ctx.stroke();
   ctx.restore();
+  const titleSize = narrow ? Math.min(64, Math.floor((pw - 40) * 0.2)) : 82;
   ctx.save(); ctx.translate(W / 2, py + (narrow ? 66 : 74)); ctx.rotate(-0.012);
-  inkText('Pondbound', 0, 0, narrow ? 64 : 82, '#64d446', 'center', INK, narrow ? 8 : 10);
+  inkText('Pondbound', 0, 0, titleSize, '#64d446', 'center', INK, narrow ? Math.max(6, Math.round(titleSize * 0.12)) : 10);
   ctx.restore();
-  text("A frog's four-season crossing", W / 2, py + (narrow ? 116 : 130), narrow ? 17 : 23, '#5a493a', 'center');
+  text("A frog's four-season crossing", W / 2, py + (narrow ? 116 : 130), narrow ? (pw < 360 ? 15 : 17) : 23, '#5a493a', 'center');
 
   text(touchUI ? 'DIFFICULTY' : 'DIFFICULTY  —  ← →', W / 2, py + (narrow ? 158 : 172), narrow ? 14 : 16, '#7a6650', 'center');
   const diffs = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
@@ -1484,7 +1554,7 @@ function drawTitle() {
     const on = titleDifficulty === d[0];
     if (!on) { rr(x + 2, y + 3, dbW, dbH, 14); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill(); }
     rr(x, y, dbW, dbH, 14); inkFill(on ? '#b6e88a' : '#fff8e6', on ? 3.5 : 2.5);
-    text(d[1], x + dbW / 2, y + dbH / 2 + 1, narrow ? 20 : 22, INK, 'center');
+    text(d[1], x + dbW / 2, y + dbH / 2 + 1, narrow ? Math.min(20, Math.max(14, Math.floor(dbW * 0.24))) : 22, INK, 'center');
     clickables.push({ x, y, w: dbW, h: dbH, fn: () => { titleDifficulty = d[0]; attract.difficulty = d[0]; sfxHop(); } });
   });
 
@@ -1502,7 +1572,7 @@ function drawTitle() {
       if (!on) { rr(x + 2, y + 3, sbW, sbH, 16); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill(); }
       rr(x, y, sbW, sbH, 16); inkFill(on ? SEASON_CHIP[s[0]] : '#fff8e6', on ? 3.5 : 2.5);
       drawSeasonChip(x + 32, y + sbH / 2, s[0], false, 16);
-      text(s[1], x + 54, y + sbH / 2 + 1, 19, INK, 'left');
+      text(s[1], x + 54, y + sbH / 2 + 1, sbW < 140 ? 17 : 19, INK, 'left');
       clickables.push({ x, y, w: sbW, h: sbH, fn: () => changeSeason(attract, s[0]) });
     });
     afterSeasonY = seasonLabelY + 14 + 2 * sbH + rowGap;
@@ -1523,8 +1593,8 @@ function drawTitle() {
 
   const bestY = narrow ? afterSeasonY + 44 : py + 360;
   text(`Best score: ${loadBest()}`, W / 2, bestY, narrow ? 20 : 24, INK, 'center');
-  const hint1 = touchUI ? 'Swipe or use the pad: hop one tile' : 'Arrows / WASD: hop one tile   ·   Enter: start';
-  const hint2 = touchUI ? 'Season, pause and mute buttons appear in play' : '1–4 or click a swatch: change season  ·  P: pause  ·  M: mute';
+  const hint1 = touchUI ? 'Swipe or use the pad to hop' : 'Arrows / WASD: hop one tile   ·   Enter: start';
+  const hint2 = touchUI ? 'Top-right menu: seasons & pause' : '1–4 or click a swatch: change season  ·  P: pause  ·  M: mute';
   text(hint1, W / 2, bestY + (narrow ? 32 : 38), narrow ? 15 : 18, '#5a493a', 'center');
   text(hint2, W / 2, bestY + (narrow ? 54 : 64), narrow ? 13 : 16, '#7a6650', 'center');
 
@@ -1545,17 +1615,20 @@ function drawPause() {
   rr(px + 5, py + 7, pw, ph, 24); ctx.fillStyle = 'rgba(20,14,30,0.3)'; ctx.fill();
   rr(px, py, pw, ph, 24); inkFill(PAPER, 4);
   inkText('PAUSED', W / 2, py + 58, narrow ? 44 : 54, INK, 'center', null, 0);
-  const bw = narrow ? 160 : 180, bh = 52, gap = 14, total = bw * 2 + gap, by = py + 96;
+  const gap = 14, bh = 52, by = py + 96;
+  let bw = narrow ? 160 : 180;
+  if (bw * 2 + gap > pw - 36) bw = Math.floor((pw - 36 - gap) / 2);
+  const total = bw * 2 + gap;
   const resumeX = W / 2 - total / 2, titleX = resumeX + bw + gap;
   rr(resumeX + 3, by + 4, bw, bh, 15); ctx.fillStyle = 'rgba(43,35,53,0.2)'; ctx.fill();
   rr(resumeX, by, bw, bh, 15); inkFill('#ffd45c', 3.2);
-  inkText('Resume', resumeX + bw / 2, by + bh / 2 + 1, 21, INK, 'center', null, 0);
+  inkText('Resume', resumeX + bw / 2, by + bh / 2 + 1, bw < 140 ? 18 : 21, INK, 'center', null, 0);
   clickables.push({ x: resumeX, y: by, w: bw, h: bh, fn: () => { scene = 'play'; sfxHop(); } });
   rr(titleX + 2, by + 3, bw, bh, 15); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill();
   rr(titleX, by, bw, bh, 15); inkFill('#fff8e6', 3);
-  inkText('Title', titleX + bw / 2, by + bh / 2 + 1, 21, INK, 'center', null, 0);
+  inkText('Title', titleX + bw / 2, by + bh / 2 + 1, bw < 140 ? 18 : 21, INK, 'center', null, 0);
   clickables.push({ x: titleX, y: by, w: bw, h: bh, fn: () => { goTitle(); sfxHop(); } });
-  text(touchUI ? 'Pause button below resumes too' : 'P / Esc: resume', W / 2, py + ph - 44, narrow ? 15 : 16, '#5a493a', 'center');
+  text(touchUI ? 'Top-right menu pauses/resumes too' : 'P / Esc: resume', W / 2, py + ph - 44, narrow ? 15 : 16, '#5a493a', 'center');
 }
 function drawOver() {
   const g = state;
@@ -1571,18 +1644,25 @@ function drawOver() {
   if (g.newBest) inkText('NEW BEST!', W / 2, py + 192, 28, '#d18a12', 'center', INK, 6);
   else text(`Best: ${g.best}`, W / 2, py + 192, 23, '#5a493a', 'center');
   text(`Crossed ${g.crossings} road${g.crossings === 1 ? '' : 's'}  ·  reached level ${g.level}`, W / 2, py + 236, narrow ? 16 : 20, '#5a493a', 'center');
-  const bw1 = narrow ? 190 : 210, bw2 = narrow ? 130 : 140, bh = 54, gap = 14, total = bw1 + bw2 + gap, by = py + 272;
+  let bw1 = narrow ? 190 : 210, bw2 = narrow ? 130 : 140;
+  const bh = 54, gap = 14, by = py + 272;
+  const availBtn = pw - 40 - gap;
+  if (bw1 + bw2 > availBtn) {
+    const r = bw1 / (bw1 + bw2);
+    bw1 = Math.floor(availBtn * r); bw2 = availBtn - bw1;
+  }
+  const total = bw1 + bw2 + gap;
   const x1 = W / 2 - total / 2, x2 = x1 + bw1 + gap;
   rr(x1 + 3, by + 4, bw1, bh, 16); ctx.fillStyle = 'rgba(43,35,53,0.2)'; ctx.fill();
   rr(x1, by, bw1, bh, 16); inkFill('#ffd45c', 3.5);
-  inkText('Play again', x1 + bw1 / 2, by + bh / 2 + 1, 21, INK, 'center', null, 0);
+  inkText('Play again', x1 + bw1 / 2, by + bh / 2 + 1, bw1 < 160 ? 18 : 21, INK, 'center', null, 0);
   clickables.push({ x: x1, y: by, w: bw1, h: bh, fn: () => { reset(); scene = 'play'; sfxCross(); } });
   rr(x2 + 2, by + 3, bw2, bh, 16); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill();
   rr(x2, by, bw2, bh, 16); inkFill('#fff8e6', 3);
-  inkText('Title', x2 + bw2 / 2, by + bh / 2 + 1, 21, INK, 'center', null, 0);
+  inkText('Title', x2 + bw2 / 2, by + bh / 2 + 1, bw2 < 120 ? 18 : 21, INK, 'center', null, 0);
   clickables.push({ x: x2, y: by, w: bw2, h: bh, fn: () => { goTitle(); sfxHop(); } });
   text(touchUI ? 'Tap Play again to hop back in' : 'Enter / R: play again   ·   T: title', W / 2, py + 362, narrow ? 15 : 18, INK, 'center');
-  text(touchUI ? 'Season, pause and mute buttons return in play' : 'Arrows / WASD: hop   ·   1–4: season', W / 2, py + 392, narrow ? 14 : 16, '#7a6650', 'center');
+  text(touchUI ? 'Menu at top-right returns in play' : 'Arrows / WASD: hop   ·   1–4: season', W / 2, py + 392, narrow ? 14 : 16, '#7a6650', 'center');
 }
 function drawFigures() {
   clear('#fbf0d2');
@@ -1710,6 +1790,16 @@ function syncSceneUI() {
   const pb = document.getElementById('btnPause');
   if (pb) pb.classList.toggle('is-paused', scene === 'pause');
   if (scene !== 'play') clearPadHeld();
+  if (scene !== 'play' && scene !== 'pause' && prefs.menu) setMenu(false, false);
+}
+let lastSeasonShown = null;
+function updateSeasonButtons() {
+  const cur = (scene === 'play' || scene === 'pause') && state ? state.season : (attract ? attract.season : null);
+  if (cur === lastSeasonShown) return;
+  lastSeasonShown = cur;
+  for (const b of document.querySelectorAll('#optionsPanel [data-season]')) {
+    b.classList.toggle('active', b.dataset.season === cur);
+  }
 }
 function step() {
   if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
@@ -1719,6 +1809,7 @@ function step() {
 let last, acc = 0, ALPHA = 1;
 function drawFrame() {
   syncSceneUI();
+  updateSeasonButtons();
   clickables = [];
   scenes[scene].draw();
   if (grainPattern) {
@@ -1790,25 +1881,48 @@ function bindTouchControls() {
   };
   addEventListener('pointerup', endPad);
   addEventListener('pointercancel', endPad);
-  for (const b of document.querySelectorAll('#seasons [data-season]')) {
+  for (const b of document.querySelectorAll('#optionsPanel [data-season]')) {
     const s = b.dataset.season;
     b.addEventListener('pointerdown', e => {
       e.preventDefault(); startAudio();
-      if (scene === 'play' && state) changeSeason(state, s);
+      if (scene === 'play' && state) { changeSeason(state, s); lastSeasonShown = null; updateSeasonButtons(); }
       else if (scene === 'title' && attract) changeSeason(attract, s);
     }, { passive: false });
   }
   const pauseBtn = document.getElementById('btnPause');
   pauseBtn.addEventListener('pointerdown', e => {
     e.preventDefault(); startAudio();
-    if (scene === 'play') scene = 'pause';
-    else if (scene === 'pause') scene = 'play';
+    if (scene === 'play') { scene = 'pause'; setMenu(false, false); }
+    else if (scene === 'pause') { scene = 'play'; setMenu(false, false); }
     else if (scene === 'over') { reset(); scene = 'play'; }
   }, { passive: false });
   const muteBtn = document.getElementById('btnMute');
   muteBtn.addEventListener('pointerdown', e => {
     e.preventDefault(); startAudio(); setMuted(!muted);
   }, { passive: false });
+  const menuBtn = document.getElementById('btnMenu');
+  menuBtn.addEventListener('pointerdown', e => {
+    e.preventDefault(); startAudio();
+    if (prefs.menu) setMenu(false, false); else setMenu(true, false);
+  }, { passive: false });
+  document.getElementById('btnSettings').addEventListener('pointerdown', e => {
+    e.preventDefault(); startAudio(); setMenu(true, true);
+  }, { passive: false });
+  document.getElementById('btnBackOptions').addEventListener('pointerdown', e => {
+    e.preventDefault(); startAudio(); setMenu(true, false);
+  }, { passive: false });
+  const sideBtn = (id, side) => document.getElementById(id).addEventListener('pointerdown', e => {
+    e.preventDefault(); startAudio(); prefs.side = side; savePrefs(); applyPrefs(); sfxHop();
+  }, { passive: false });
+  sideBtn('btnSideLeft', 'left');
+  sideBtn('btnSideRight', 'right');
+  for (const b of document.querySelectorAll('#settingsPanel .bgBtn')) {
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); startAudio();
+      if (BG_CHOICES.indexOf(b.dataset.bg) >= 0) { prefs.bg = b.dataset.bg; savePrefs(); applyPrefs(); sfxHop(); }
+    }, { passive: false });
+  }
+  applyPrefs();
   setMuted(muted);
 }
 
