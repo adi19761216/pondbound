@@ -7,6 +7,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#12101a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Pondbound</title>
 <style>
   html, body { margin: 0; height: 100%; height: 100dvh; background: #000; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -113,11 +116,56 @@ const ctx = canvas.getContext('2d');
 let worldReady = false;
 let touchUI = false;
 let forceTouch = params.get('touch') === '1';
+let fsGame = false, fsDismissed = false, wasLandscape = null;
 function wantsTouchUI() {
   return forceTouch || innerWidth <= 720 || innerHeight <= 460 ||
     (window.matchMedia && matchMedia('(pointer: coarse)').matches);
 }
 function isPortrait() { return innerHeight > innerWidth * 1.05; }
+function isLandscapeTouch() { return touchUI && innerWidth > innerHeight; }
+function fullscreenElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function requestGameFullscreen() {
+  if (!isLandscapeTouch() || fullscreenElement()) return;
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) return;
+  try {
+    const p = req.call(el, { navigationUI: 'hide' });
+    if (p && typeof p.then === 'function') p.then(() => { fsGame = true; }, () => {});
+  } catch (e) { /* blocked without a user gesture */ }
+}
+function exitGameFullscreen() {
+  if (!fsGame || !fullscreenElement()) return;
+  const ex = document.exitFullscreen || document.webkitExitFullscreen;
+  if (!ex) return;
+  fsGame = false;
+  try {
+    const p = ex.call(document);
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch (e) { /* ignore */ }
+}
+function onFullscreenChange() {
+  if (fullscreenElement()) { fsGame = true; fsDismissed = false; }
+  else if (isLandscapeTouch()) { fsGame = false; fsDismissed = true; }
+  else { fsGame = false; }
+  fit();
+}
+function syncFullscreen() {
+  // Browsers only allow fullscreen from a user gesture, so rotating just re-arms the request:
+  // the next tap, swipe or key press in landscape enters fullscreen automatically.
+  const land = isLandscapeTouch();
+  if (land) {
+    if (wasLandscape === false) fsDismissed = false;
+  } else if (wasLandscape === true) {
+    fsDismissed = false;
+    exitGameFullscreen();
+  }
+  wasLandscape = land;
+}
+if (document.addEventListener) {
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+}
 function barHeight() {
   const el = document.getElementById('barProbe');
   if (!el) return 0;
@@ -185,6 +233,7 @@ function fit() {
   }
   canvas.style.imageRendering = PIXEL ? 'pixelated' : 'auto';
   ctx.imageSmoothingEnabled = !PIXEL;
+  syncFullscreen();
 }
 addEventListener('resize', fit);
 function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
@@ -234,6 +283,7 @@ function enableTouch() {
 }
 addEventListener('keydown', e => {
   startAudio();
+  if (e.isTrusted && isLandscapeTouch() && !fsDismissed && !fullscreenElement()) requestGameFullscreen();
   if (!e.repeat) { down.add(e.code); hit.add(e.code); }
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 });
@@ -253,6 +303,7 @@ function clearPadHeld() {
 addEventListener('pointerdown', e => {
   startAudio();
   if (e.pointerType === 'touch') enableTouch();
+  if (e.isTrusted && isLandscapeTouch() && !fsDismissed && !fullscreenElement()) requestGameFullscreen();
   if (e.target && e.target.closest && e.target.closest('#touch')) return;
   const rect = canvas.getBoundingClientRect();
   if (!rect.width) return;

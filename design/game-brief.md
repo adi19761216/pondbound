@@ -9,6 +9,7 @@ After play: make this game be playable on mobile devices
 After play: yes- do it — hold an on-screen arrow to keep hopping, and slide between arrows to steer smoothly like a joystick
 After play: the frog is moving too fast — make repeated moves slower
 After play: still too fast. Also make the game take all space of the screen. The navigation buttons and other buttons should be displayed on black background. make the buttons a little bigger. Also - the down arrow is displayed incorectly (on the left of up arrow - fix it too)
+After play: on landscape mode - make the game automatically run in full screen
 
 **Pitch:** Hop one brave frog across two-way lanes of chunky traffic through a living four-season diorama — every crossing is a score, every season repaints the world beneath your feet. *(provisional)*
 
@@ -50,7 +51,7 @@ Nothing harms the frog in the first lane; the real first trouble arrives around 
 - [x] Four seasons — winter, spring, summer, autumn — switchable on the title screen and at any moment during play (keys 1–4 + on-screen swatches), repainting palette, props and weather with a smooth crossfade
 - [x] Lives and game over: frog-icon lives, brief safe moment after respawn, extra life at a score threshold, one-key restart, best score saved and called out on game over
 - [x] Score and escalation: close-call bonus pops, combo multiplier, level number on screen, crossings faster and busier with new lane patterns under a fair speed cap
-- [x] Mobile play: swipe and on-screen pad to hop (pad acts as a joystick — hold to repeat hops at holdRepeat cadence, slide to steer), tappable season/pause/mute/play-again/resume buttons, full-screen responsive layout with the road narrowed to fit the phone, 50px buttons on black control panels, touch-sized controls and safe-area insets
+- [x] Mobile play: swipe and on-screen pad to hop (pad acts as a joystick — hold to repeat hops at holdRepeat cadence, slide to steer), tappable season/pause/mute/play-again/resume buttons, full-screen responsive layout with the road narrowed to fit the phone, 50px buttons on black control panels, touch-sized controls and safe-area insets, automatic browser fullscreen in landscape (Fullscreen API on the first touch/key press after rotating; exits when back in portrait; standalone web-app meta tags)
 
 ## Your systems
 - difficulty levels · in the slice *(guessed)*
