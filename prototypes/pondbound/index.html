@@ -30,6 +30,12 @@
   #dpad .tbtn { width: 50px; height: 50px; }
   #dpad .up { grid-column: 2; grid-row: 1; } #dpad .left { grid-column: 1; grid-row: 2; } #dpad .right { grid-column: 3; grid-row: 2; } #dpad .down { grid-column: 2; grid-row: 3; }
   #btnMenu { position: absolute; top: var(--edge-t); right: var(--edge-r); z-index: 3; }
+  #fsWrap { position: absolute; bottom: var(--edge-b); padding: 6px; border-radius: 18px; pointer-events: none; }
+  body[data-pad-side="left"] #fsWrap, body:not([data-pad-side]) #fsWrap { right: var(--edge-r); left: auto; }
+  body[data-pad-side="right"] #fsWrap { left: var(--edge-l); right: auto; }
+  #btnFullscreen .fs-exit { display: none; }
+  #btnFullscreen.is-fullscreen .fs-enter { display: none; }
+  #btnFullscreen.is-fullscreen .fs-exit { display: block; }
   body.menu-open #btnMenu, body.settings-open #btnMenu { background: #ffd45c; }
   #optionsPanel { position: absolute; top: calc(var(--edge-t) + 56px); right: var(--edge-r); display: none; flex-direction: column; align-items: center; gap: 8px; padding: 6px; border-radius: 18px; pointer-events: auto; max-height: calc(100dvh - var(--edge-t) - 64px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
   body.menu-open #optionsPanel { display: flex; }
@@ -58,6 +64,7 @@
     #dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 4px; padding: 5px; border-radius: 15px; }
     #dpad .tbtn { width: 44px; height: 44px; }
     #btnMenu { width: 44px; height: 44px; }
+    #fsWrap { padding: 5px; border-radius: 15px; }
     #optionsPanel { top: calc(var(--edge-t) + 47px); gap: 3px; padding: 2px; border-radius: 15px; max-height: calc(100dvh - var(--edge-t) - 49px); }
     #settingsPanel { top: calc(var(--edge-t) + 50px); gap: 6px; padding: 8px; border-radius: 15px; width: 208px; }
     .tbtn { width: 44px; height: 44px; border-width: 2.5px; border-radius: 13px; }
@@ -75,6 +82,9 @@
     <button type="button" class="tbtn left" data-hop="left" aria-label="Hop left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 L15 3.5 V9.4 H20 V14.6 H15 V20.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
     <button type="button" class="tbtn right" data-hop="right" aria-label="Hop right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12 L9 3.5 V9.4 H4 V14.6 H9 V20.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
     <button type="button" class="tbtn down" data-hop="down" aria-label="Hop down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 L3.5 9 H9.4 V4 H14.6 V9 H20.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
+  </div>
+  <div id="fsWrap" class="ctrl-surface">
+    <button type="button" class="tbtn" id="btnFullscreen" aria-label="Enter fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="fs-enter" fill="none" stroke="#2b2335" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15"/></g><g class="fs-exit" fill="none" stroke="#2b2335" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20"/></g></svg></button>
   </div>
   <button type="button" class="tbtn" id="btnMenu" aria-label="Options" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2b2335" stroke-width="3" stroke-linecap="round"><path d="M4.5 7 H19.5 M4.5 12 H19.5 M4.5 17 H19.5"/></g></svg></button>
   <div id="optionsPanel" class="ctrl-surface" aria-hidden="true">
@@ -153,7 +163,7 @@ const ctx = canvas.getContext('2d');
 let worldReady = false;
 let touchUI = false;
 let forceTouch = params.get('touch') === '1';
-let fsGame = false, fsDismissed = false, wasLandscape = null;
+let fsGame = false, fsDismissed = false, wasLandscape = null, fsManual = false;
 function wantsTouchUI() {
   return forceTouch || innerWidth <= 720 || innerHeight <= 460 ||
     (window.matchMedia && matchMedia('(pointer: coarse)').matches);
@@ -161,30 +171,61 @@ function wantsTouchUI() {
 function isPortrait() { return innerHeight > innerWidth * 1.05; }
 function isLandscapeTouch() { return touchUI && innerWidth > innerHeight; }
 function fullscreenElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
-function requestGameFullscreen() {
-  if (!isLandscapeTouch() || fullscreenElement()) return;
+function enterFullscreen(manual) {
+  if (fullscreenElement()) return;
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!req) return;
   try {
     const p = req.call(el, { navigationUI: 'hide' });
-    if (p && typeof p.then === 'function') p.then(() => { fsGame = true; }, () => {});
+    if (p && typeof p.then === 'function') p.then(() => { fsGame = true; fsManual = !!manual; updateFullscreenButton(); }, () => {});
+    else { fsGame = true; fsManual = !!manual; updateFullscreenButton(); }
   } catch (e) { /* blocked without a user gesture */ }
 }
-function exitGameFullscreen() {
-  if (!fsGame || !fullscreenElement()) return;
+function requestGameFullscreen() {
+  if (!isLandscapeTouch() || fullscreenElement()) return;
+  enterFullscreen(false);
+}
+function exitFullscreenNow() {
   const ex = document.exitFullscreen || document.webkitExitFullscreen;
   if (!ex) return;
-  fsGame = false;
   try {
     const p = ex.call(document);
     if (p && typeof p.catch === 'function') p.catch(() => {});
   } catch (e) { /* ignore */ }
 }
+function exitGameFullscreen() {
+  if (!fsGame || !fullscreenElement()) return;
+  fsGame = false;
+  exitFullscreenNow();
+}
+function updateFullscreenButton() {
+  const b = document.getElementById('btnFullscreen');
+  if (!b) return;
+  const on = !!fullscreenElement();
+  b.classList.toggle('is-fullscreen', on);
+  b.setAttribute('aria-label', on ? 'Exit fullscreen' : 'Enter fullscreen');
+}
+function toggleFullscreenButton() {
+  if (fullscreenElement()) {
+    fsDismissed = true;
+    fsGame = false;
+    fsManual = false;
+    exitFullscreenNow();
+  } else {
+    fsDismissed = false;
+    enterFullscreen(true);
+  }
+  updateFullscreenButton();
+}
 function onFullscreenChange() {
   if (fullscreenElement()) { fsGame = true; fsDismissed = false; }
-  else if (isLandscapeTouch()) { fsGame = false; fsDismissed = true; }
-  else { fsGame = false; }
+  else {
+    fsManual = false;
+    if (isLandscapeTouch()) { fsGame = false; fsDismissed = true; }
+    else { fsGame = false; }
+  }
+  updateFullscreenButton();
   fit();
 }
 function syncFullscreen() {
@@ -195,7 +236,7 @@ function syncFullscreen() {
     if (wasLandscape === false) fsDismissed = false;
   } else if (wasLandscape === true) {
     fsDismissed = false;
-    exitGameFullscreen();
+    if (!fsManual) exitGameFullscreen();
   }
   wasLandscape = land;
 }
@@ -366,7 +407,8 @@ function setMenu(open, settings) {
 addEventListener('pointerdown', e => {
   startAudio();
   if (e.pointerType === 'touch') enableTouch();
-  if (e.isTrusted && isLandscapeTouch() && !fsDismissed && !fullscreenElement()) requestGameFullscreen();
+  if (e.isTrusted && !(e.target && e.target.closest && e.target.closest('#btnFullscreen')) &&
+      isLandscapeTouch() && !fsDismissed && !fullscreenElement()) requestGameFullscreen();
   if (e.target && e.target.closest && e.target.closest('#touch')) return;
   if (prefs.menu) setMenu(false, false);
   const rect = canvas.getBoundingClientRect();
@@ -1900,6 +1942,14 @@ function bindTouchControls() {
   muteBtn.addEventListener('pointerdown', e => {
     e.preventDefault(); startAudio(); setMuted(!muted);
   }, { passive: false });
+  const fsBtn = document.getElementById('btnFullscreen');
+  const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  if (!fsSupported) document.getElementById('fsWrap').style.display = 'none';
+  fsBtn.addEventListener('pointerdown', e => {
+    e.preventDefault(); startAudio();
+    if (e.isTrusted) toggleFullscreenButton();
+  }, { passive: false });
+  updateFullscreenButton();
   const menuBtn = document.getElementById('btnMenu');
   menuBtn.addEventListener('pointerdown', e => {
     e.preventDefault(); startAudio();
