@@ -5,11 +5,13 @@ make ma 2D game of frog jumping across the multiline roads. There should be few 
 
 "make choises to make it a good game that looks awesome" — all questions: you pick (usual defaults).
 
+After play: make this game be playable on mobile devices
+
 **Pitch:** Hop one brave frog across two-way lanes of chunky traffic through a living four-season diorama — every crossing is a score, every season repaints the world beneath your feet. *(provisional)*
 
 **Genre:** arcade-classic — lane-crossing score chase *(inferred (strong))*
 
-**Controls:** Arrow keys or WASD hop one tile at a time; a hop pressed a moment early is remembered. Keys 1–4 switch season, P pauses. *(guessed)*
+**Controls:** Arrow keys or WASD hop one tile at a time; a hop pressed a moment early is remembered. Keys 1–4 switch season, P pauses. On touch screens, swipe anywhere or use the on-screen pad to hop, and tap the season, pause and mute buttons. *(guessed)*
 
 **Question:** Is hopping a frog across rising two-way traffic, with a living four-season world you can repaint at any moment, fun enough to hold a player for several minutes straight? *(guessed)*
 
@@ -20,7 +22,7 @@ make ma 2D game of frog jumping across the multiline roads. There should be few 
 ## Look and references
 - Look: Bright hand-drawn picture-book cartoon, top-down 2D — a living pop-up diorama of a country road. Mood: vivid and inviting, gentle weather in the air. Each season repaints the whole scene: spring = fresh mint greens, blossom pink, drifting cherry petals; summer = sunlit emerald and warm gold, pale heat shimmer, fireflies; autumn = burnt orange, amber, russet, tumbling golden leaves; winter = blue-white snow, slate-lavender roads with slush edges, soft falling snow. Shapes: round, soft, slightly wobbly hand-inked shapes with one dark-ink outline weight — a squashy frog with big glossy eyes, chunky cheerful vehicles (round cars, boxy vans, long trucks, friendly buses, zippy motorbikes), each kind its own silhouette. Values: the frog is the brightest saturated green on screen; vehicles carry strong colour chips; asphalt stays in a calm dark value band so lanes read instantly. Palette roles: player = vivid lime/emerald; threat = red, mustard, teal, cream vehicles on blue-slate asphalt; ground = seasonal greens and earth; accent = warm cream UI with ink outlines. Detail on faces, foliage, roadside props (trees, bushes, flowers, lamp posts, puddles, snowdrifts) and weather particles; kept quiet behind the lanes. Soft flat shading with a subtle paper grain. Signature: the season crossfade — the live world melts from petals to snowfall while you play. Every figure drawn, no emoji, no plain circles. *(provisional)*
 - References: Frogger (the lane-crossing verb, escalating lanes), Crossy Road (chunky readable silhouettes, one-key hop clarity), picture-book seasonal dioramas (the living world). Original game: no Frogger or Crossy Road characters, art or UI. *(guessed)*
-- View: 2D · Camera: static top-down, one screen that fits the window.
+- View: 2D · Camera: static top-down, one screen that fits the window; in portrait on phones the road narrows to fit the tall screen, with touch controls below.
 
 ## First minute
 The title card is a live pond-side diorama: the frog idles on the bottom bank, traffic rolls past, and the four season names sit as painted swatches beside Easy / Normal / Hard. One key starts the run. The first lanes are two-way with wide, friendly gaps — the frog hops up with a little squash on each landing, and a first crossing lands in the far bank with a score pop and a rainbow of petals if it's spring. Level 2 rebuilds the roads a touch faster; the player discovers the season keys turn the whole world around them mid-hop. The hook pays off when they skim the bumper of a passing van and a golden "CLOSE CALL +25" pops over the lane — the game has shown them how to chase points, and that the world is theirs to repaint. *(provisional)*
@@ -45,10 +47,12 @@ Nothing harms the frog in the first lane; the real first trouble arrives around 
 - [x] Four seasons — winter, spring, summer, autumn — switchable on the title screen and at any moment during play (keys 1–4 + on-screen swatches), repainting palette, props and weather with a smooth crossfade
 - [x] Lives and game over: frog-icon lives, brief safe moment after respawn, extra life at a score threshold, one-key restart, best score saved and called out on game over
 - [x] Score and escalation: close-call bonus pops, combo multiplier, level number on screen, crossings faster and busier with new lane patterns under a fair speed cap
+- [x] Mobile play: swipe and on-screen pad to hop, tappable season/pause/mute/play-again/resume buttons, responsive portrait layout that narrows the road to fit the phone, touch-sized controls and safe-area insets
 
 ## Your systems
 - difficulty levels · in the slice *(guessed)*
 - season switching (winter, spring, summer, autumn) · in the slice *(guessed)*
+- mobile touch controls and responsive portrait layout · in the slice *(you said)*
 
 ## Keep
 

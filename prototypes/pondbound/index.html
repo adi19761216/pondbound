@@ -5,16 +5,60 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#12101a">
 <title>Pondbound</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  html, body { margin: 0; height: 100%; height: 100dvh; background: #12101a; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   body { font-variant-numeric: tabular-nums; }
-  canvas { display: block; margin: 0 auto; }
+  canvas { display: block; margin: 0 auto; touch-action: none; }
+  #touch { position: fixed; inset: 0; z-index: 20; pointer-events: none; display: none; }
+  body.touch #touch { display: block; }
+  body.touch[data-scene="title"] #touch, body.touch[data-scene="over"] #touch, body.touch[data-scene="figures"] #touch { display: none; }
+  #dpad { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px); gap: 4px; pointer-events: none; }
+  #dpad .tbtn { width: 42px; height: 42px; }
+  #dpad .up { grid-area: 1 / 2; } #dpad .left { grid-area: 2 / 1; } #dpad .right { grid-area: 2 / 3; } #dpad .down { grid-area: 3 / 2; }
+  #touchRight { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+  #seasons, #systemBtns { display: flex; gap: 6px; pointer-events: none; }
+  .tbtn { width: 42px; height: 42px; padding: 0; border: 3px solid #2b2335; border-radius: 13px; background: rgba(255,248,230,0.94); color: #2b2335; box-shadow: 0 3px 0 rgba(43,35,53,0.35); display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; pointer-events: auto; }
+  .tbtn svg { width: 24px; height: 24px; display: block; pointer-events: none; }
+  .tbtn:active, .tbtn.down { transform: translateY(2px); box-shadow: 0 1px 0 rgba(43,35,53,0.35); background: #ffd45c; }
+  .tbtn[data-season="spring"] { background: #ffc9dc; } .tbtn[data-season="summer"] { background: #ffe57a; } .tbtn[data-season="autumn"] { background: #f6a95c; } .tbtn[data-season="winter"] { background: #cfe4ff; }
+  #btnPause .play-ico { display: none; } #btnPause.is-paused .pause-ico { display: none; } #btnPause.is-paused .play-ico { display: block; }
+  #btnMute .mute-mark { display: none; } #btnMute.muted .mute-mark { display: block; } #btnMute.muted .wave { display: none; }
+  body.touch[data-scene="pause"] #dpad, body.touch[data-scene="pause"] #seasons { visibility: hidden; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #dpad { grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 38px); }
+    #dpad .tbtn { width: 38px; height: 38px; }
+    .tbtn { width: 36px; height: 36px; border-width: 2.5px; border-radius: 11px; }
+    .tbtn svg { width: 20px; height: 20px; }
+    #touchRight { gap: 5px; } #seasons, #systemBtns { gap: 4px; }
+    #touch .tbtn { opacity: 0.8; } #touch .tbtn:active { opacity: 1; }
+  }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="touch">
+  <div id="dpad">
+    <button type="button" class="tbtn up" data-hop="up" aria-label="Hop up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 L20.5 15 H14.6 V20 H9.4 V15 H3.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="tbtn left" data-hop="left" aria-label="Hop left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 L15 3.5 V9.4 H20 V14.6 H15 V20.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="tbtn right" data-hop="right" aria-label="Hop right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12 L9 3.5 V9.4 H4 V14.6 H9 V20.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="tbtn down" data-hop="down" aria-label="Hop down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 L3.5 9 H9.4 V4 H14.6 V9 H20.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
+  </div>
+  <div id="touchRight">
+    <div id="seasons">
+      <button type="button" class="tbtn" data-season="spring" aria-label="Spring"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#fff7d6" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"><ellipse cx="12" cy="5.6" rx="3.2" ry="4.2"/><ellipse cx="12" cy="18.4" rx="3.2" ry="4.2"/><ellipse cx="5.6" cy="12" rx="4.2" ry="3.2"/><ellipse cx="18.4" cy="12" rx="4.2" ry="3.2"/><circle cx="12" cy="12" r="2.4" fill="#ffd45c"/></g></svg></button>
+      <button type="button" class="tbtn" data-season="summer" aria-label="Summer"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2b2335" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="#ffd45c"/><path d="M12 3 V5 M12 19 V21 M3 12 H5 M19 12 H21 M5.6 5.6 L7 7 M17 17 L18.4 18.4 M18.4 5.6 L17 7 M7 17 L5.6 18.4"/></g></svg></button>
+      <button type="button" class="tbtn" data-season="autumn" aria-label="Autumn"><svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#2b2335" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 17 C5 8 12 4 19 5 C19 12 15 19 6 18 Z" fill="#fff3d6"/><path d="M5.5 18.5 L14 10 M9 14 L8.5 9.5 M11.5 11.5 L16 12" fill="none" stroke-width="1.8"/></g></svg></button>
+      <button type="button" class="tbtn" data-season="winter" aria-label="Winter"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#2b2335" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 V21 M5 7.5 L19 16.5 M19 7.5 L5 16.5"/><path d="M10 5.5 L12 3 L14 5.5 M10 18.5 L12 21 L14 18.5"/></g></svg></button>
+    </div>
+    <div id="systemBtns">
+      <button type="button" class="tbtn" id="btnMute" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z" fill="#2b2335" stroke="#2b2335" stroke-width="1.6" stroke-linejoin="round"/><path class="wave" d="M15.2 9 C17 10.6 17 13.4 15.2 15 M17.8 6.8 C20.6 9.6 20.6 14.4 17.8 17.2" fill="none" stroke="#2b2335" stroke-width="2" stroke-linecap="round"/><path class="mute-mark" d="M15.5 9.5 L20 14.5 M20 9.5 L15.5 14.5" fill="none" stroke="#e0604a" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <button type="button" class="tbtn" id="btnPause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="pause-ico"><rect x="6.5" y="5" width="4" height="14" rx="1.4" fill="#2b2335"/><rect x="13.5" y="5" width="4" height="14" rx="1.4" fill="#2b2335"/></g><path class="play-ico" d="M8 5.5 L19 12 L8 18.5 Z" fill="#2b2335" stroke="#2b2335" stroke-width="2" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+</div>
 <script src="config.js"></script>
 <script>
 'use strict';
@@ -25,11 +69,13 @@
 const params = new URLSearchParams(location.search);
 const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
 const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
-const W = 1280, H = 720;        // logical size
+let W = 1280;                   // logical width; narrows in portrait for phones
+const H = 720;                  // logical height
+let COLS = 16;                  // columns across the world (W / COL_W)
 const PIXEL = false;
 const FONT = 'Georgia, "Times New Roman", serif';
 const TITLE = 'Pondbound';
-const CONTROLS = ['Arrows / WASD: hop one tile', '1–4: change season', 'P: pause', 'M: mute'];
+const CONTROLS = ['Arrows / WASD, swipe or pad: hop one tile', '1–4 or swatch: change season', 'P: pause', 'M: mute'];
 const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
 const CHEAP = params.get('render') === 'cheap';
 let seed;
@@ -60,17 +106,63 @@ const events = []; // window.game.events
 // ---- Screen ---------------------------------------------------------------------------
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+let worldReady = false;
+let touchUI = false;
+let forceTouch = params.get('touch') === '1';
+function wantsTouchUI() {
+  return forceTouch || innerWidth <= 720 || innerHeight <= 460 ||
+    (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+}
+function isPortrait() { return innerHeight > innerWidth * 1.05; }
+function layoutCols() {
+  if (params.get('scene') === 'figures') return 16;
+  if (!isPortrait()) return 16;
+  const ctrl = wantsTouchUI() ? Math.min(176, Math.round(innerHeight * 0.24)) : 0;
+  const availH = Math.max(240, innerHeight - ctrl);
+  const fitCols = Math.round((innerWidth / availH) * (H / COL_W));
+  return Math.max(6, Math.min(10, fitCols));
+}
+function rebuildWorld(g) {
+  if (!g) return;
+  g.lanes = genLanes(g.level, g.difficulty);
+  g.props = genProps(g.lanes, g.level);
+  if (g.frog) {
+    const col = Math.max(0, Math.min(COLS - 1, g.frog.col));
+    g.frog.col = col; g.frog.x = colX(col); g.frog.y = rowCenterY(g.frog.row);
+    g.frog.hop = null; g.frog.queue.length = 0;
+  }
+  for (const p of g.weather) if (p.x > W) p.x = wrng() * W;
+  for (const p of g.popups) p.x = Math.max(150, Math.min(W - 150, p.x));
+}
+function applyLayout(nw, nc) {
+  if (nw === W && nc === COLS) return;
+  W = nw; COLS = nc; START_COL = Math.floor((COLS - 1) / 2);
+  if (!worldReady) return;
+  rebuildWorld(state);
+  rebuildWorld(attract);
+}
 function fit() {
-  const k = Math.min(innerWidth / W, innerHeight / H);
+  const touch = wantsTouchUI();
+  touchUI = touch;
+  document.body.classList.toggle('touch', touch);
+  const portrait = isPortrait();
+  const cols = layoutCols();
+  applyLayout(cols * COL_W, cols);
+  const ctrl = portrait && touch ? Math.min(176, Math.round(innerHeight * 0.24)) : 0;
+  const availH = innerHeight - ctrl;
+  const k = portrait ? Math.min(innerWidth / W, availH / H) : Math.min(innerWidth / W, innerHeight / H);
   const s = PIXEL ? Math.max(1, Math.floor(k)) : k;
-  const r = PIXEL ? 1 : s * (devicePixelRatio || 1);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const r = PIXEL ? 1 : s * dpr;
   canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
   canvas.style.width = Math.round(W * s) + 'px'; canvas.style.height = Math.round(H * s) + 'px';
-  canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
+  canvas.style.marginTop = portrait
+    ? Math.max(0, Math.floor((availH - H * s) / 2)) + 'px'
+    : Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
   canvas.style.imageRendering = PIXEL ? 'pixelated' : 'auto';
   ctx.setTransform(r, 0, 0, r, 0, 0); ctx.imageSmoothingEnabled = !PIXEL;
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', fit);
 function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
 function text(s, x, y, size, c, align = 'center') {
   ctx.fillStyle = c; ctx.font = `600 ${size}px ${FONT}`; ctx.textAlign = align;
@@ -111,23 +203,55 @@ function blobPath(cx, cy, rx, ry, wob = 0.08, sv = 0) {
 const down = new Set(), hit = new Set();
 const pressed = code => hit.has(code);
 let clickables = [];
+function enableTouch() {
+  if (forceTouch) return;
+  forceTouch = true;
+  if (!touchUI) fit();
+}
 addEventListener('keydown', e => {
   startAudio();
   if (!e.repeat) { down.add(e.code); hit.add(e.code); }
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('keyup', e => down.delete(e.code));
+const SWIPE_MIN = 22; // CSS pixels before a drag counts as a swipe
+let swipe = null;
 addEventListener('pointerdown', e => {
   startAudio();
+  if (e.pointerType === 'touch') enableTouch();
+  if (e.target && e.target.closest && e.target.closest('#touch')) return;
   const rect = canvas.getBoundingClientRect();
   if (!rect.width) return;
   const x = (e.clientX - rect.left) * (W / rect.width);
   const y = (e.clientY - rect.top) * (H / rect.height);
+  let clicked = false;
   for (const c of clickables) {
-    if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) { c.fn(); break; }
+    if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) { c.fn(); clicked = true; break; }
   }
+  if (clicked) return;
+  if (scene === 'play' && e.pointerType !== 'mouse') {
+    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, done: false };
+  }
+  if (e.pointerType !== 'mouse') e.preventDefault();
+}, { passive: false });
+addEventListener('pointermove', e => {
+  if (!swipe || e.pointerId !== swipe.id || swipe.done) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (Math.max(ax, ay) < SWIPE_MIN) return;
+  const dir = ax > ay ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+  if (scene === 'play' && state && !state.dead) queueDir(state, dir);
+  swipe.done = true;
+  e.preventDefault();
+}, { passive: false });
+function endSwipe(e) { if (swipe && e.pointerId === swipe.id) swipe = null; }
+addEventListener('pointerup', endSwipe);
+addEventListener('pointercancel', endSwipe);
+addEventListener('blur', () => { down.clear(); swipe = null; });
+addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && scene === 'play') scene = 'pause';
 });
-addEventListener('blur', () => down.clear());
 
 // ---- Audio ---------------------------------------------------------------------------
 let audio = null, muted = false;
@@ -139,7 +263,12 @@ function startAudio() {
   }
   if (audio.ac.state === 'suspended') audio.ac.resume();
 }
-function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
+function setMuted(m) {
+  muted = m;
+  if (audio) audio.out.gain.value = m ? 0 : tune.volume;
+  const b = document.getElementById('btnMute');
+  if (b) { b.classList.toggle('muted', m); b.setAttribute('aria-label', m ? 'Unmute' : 'Mute'); }
+}
 addEventListener('tune', () => setMuted(muted));
 function tone(freq, dur, type = 'square', vol = 0.3, delay = 0) {
   if (!audio || muted) return;
@@ -156,8 +285,9 @@ function sfxLife() { tone(784, 0.1, 'sine', 0.22); tone(1046, 0.14, 'sine', 0.18
 function sfxSeason() { tone(330, 0.14, 'sine', 0.16); tone(440, 0.18, 'sine', 0.12, 0.05); }
 
 // ---- Geometry & world constants -------------------------------------------------------
-const HUD_H = 60, ROW_H = 60, COL_W = 80, COLS = 16;
-const TOP_ROW = 0, BOTTOM_ROW = 10, VERGE_ROW = 9, START_COL = 7, ROAD_ROWS = 8;
+const HUD_H = 60, ROW_H = 60, COL_W = 80;
+const TOP_ROW = 0, BOTTOM_ROW = 10, VERGE_ROW = 9, ROAD_ROWS = 8;
+let START_COL = 7;
 const rowY = r => HUD_H + r * ROW_H;
 const rowCenterY = r => HUD_H + r * ROW_H + ROW_H / 2;
 const colX = c => c * COL_W + COL_W / 2;
@@ -346,17 +476,17 @@ function genProps(lanes, level) {
       else props.push({ kind: 'tree', x, y: y - 4, s: 0.6 + rand() * 0.2 });
     }
   }
-  for (const x of [70, 140, 212, 1070, 1140, 1210]) props.push({ kind: 'tree', x: x + (rand() - 0.5) * 16, y: rowCenterY(0) - 8, s: 0.72 + rand() * 0.22 });
-  for (let x = 110; x < W - 90; x += 90 + rand() * 60) props.push({ kind: 'reed', x, y: rowCenterY(0) + 14, s: 0.8 + rand() * 0.35 });
-  for (const x of [64, 136, 1144, 1216]) props.push({ kind: 'tree', x: x + (rand() - 0.5) * 12, y: rowCenterY(10) + 2, s: 0.8 + rand() * 0.25 });
+  for (const f of [0.055, 0.109, 0.166, 0.836, 0.891, 0.945]) props.push({ kind: 'tree', x: W * f + (rand() - 0.5) * 16, y: rowCenterY(0) - 8, s: 0.72 + rand() * 0.22 });
+  for (let x = W * 0.086; x < W * 0.93; x += 90 + rand() * 60) props.push({ kind: 'reed', x, y: rowCenterY(0) + 14, s: 0.8 + rand() * 0.35 });
+  for (const f of [0.05, 0.106, 0.894, 0.95]) props.push({ kind: 'tree', x: W * f + (rand() - 0.5) * 12, y: rowCenterY(10) + 2, s: 0.8 + rand() * 0.25 });
   for (let i = 0; i < 14; i++) {
-    const x = rand() < 0.5 ? 30 + rand() * 330 : W - 30 - rand() * 330;
+    const x = rand() < 0.5 ? W * 0.02 + rand() * W * 0.27 : W - W * 0.02 - rand() * W * 0.27;
     const y = rowCenterY(9) + (rand() - 0.5) * 34;
     if (rand() < 0.55) props.push({ kind: 'flower', x, y, s: 0.8 + rand() * 0.4, v: Math.floor(rand() * 3) });
     else props.push({ kind: 'bush', x, y, s: 0.55 + rand() * 0.35 });
   }
-  props.push({ kind: 'lamp', x: 250, y: rowCenterY(9) - 2, s: 0.9 });
-  props.push({ kind: 'lamp', x: W - 250, y: rowCenterY(9) - 2, s: 0.9 });
+  props.push({ kind: 'lamp', x: W * 0.195, y: rowCenterY(9) - 2, s: 0.9 });
+  props.push({ kind: 'lamp', x: W * 0.805, y: rowCenterY(9) - 2, s: 0.9 });
   return props;
 }
 
@@ -801,15 +931,20 @@ function drawLilyPad(x, y, r, P, blossom) {
 }
 function drawPond(P) {
   const y0 = rowY(TOP_ROW);
-  blobPath(W / 2, y0 + 38, 535, 30, 0.04, 2.2); inkFill(P.pond, 3);
-  blobPath(W / 2, y0 + 36, 505, 22, 0.05, 1.1); ctx.fillStyle = P.pondDark; ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1;
+  const rx = Math.min(535, W * 0.42);
+  blobPath(W / 2, y0 + 38, rx, 30, 0.04, 2.2); inkFill(P.pond, 3);
+  blobPath(W / 2, y0 + 36, rx * 0.944, 22, 0.05, 1.1); ctx.fillStyle = P.pondDark; ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1;
   ctx.strokeStyle = P.pondLight; ctx.lineWidth = 3; ctx.lineCap = 'round';
-  for (let i = 0; i < 8; i++) {
-    const x = 170 + i * 134, yy = y0 + 40 + ((i % 3) - 1) * 7;
+  const ripples = W >= 1000 ? 8 : Math.max(3, Math.round(W / 160));
+  for (let i = 0; i < ripples; i++) {
+    const t = ripples > 1 ? i / (ripples - 1) : 0.5;
+    const x = W * (0.133 + t * 0.734), yy = y0 + 40 + ((i % 3) - 1) * 7;
     ctx.beginPath(); ctx.arc(x, yy, 14 + (i % 2) * 5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
   }
-  for (let i = 0; i < 9; i++) {
-    const x = 120 + i * 130 + (i % 2) * 26;
+  const pads = W >= 1000 ? 9 : Math.max(4, Math.round(W / 120));
+  for (let i = 0; i < pads; i++) {
+    const t = pads > 1 ? i / (pads - 1) : 0.5;
+    const x = W * (0.094 + t * 0.813) + (i % 2) * W * 0.02;
     const yy = y0 + 34 + (i % 2 ? 12 : 0);
     drawLilyPad(x, yy, 15 + (i % 3) * 2.5, P, i % 3 === 0);
   }
@@ -1189,6 +1324,24 @@ function drawHud(g) {
   ctx.beginPath(); ctx.moveTo(0, 59);
   for (let x = 40; x <= W; x += 40) ctx.lineTo(x, 59 + Math.sin(x * 0.04) * 1.2);
   ctx.stroke();
+  if (W < 900) {
+    inkText(`SCORE ${g.score}`, 10, 19, 19, INK, 'left', null, 0);
+    text(`BEST ${Math.max(g.best, g.score)}`, 11, 42, 13, '#5a493a', 'left');
+    inkText(`LEVEL ${g.level}`, W / 2, 19, 19, INK, 'center', null, 0);
+    if (g.chain > 0) inkText(`COMBO ×${multiplier(g).toFixed(2)}`, W / 2, 42, 14, '#a3540f', 'center', null, 0);
+    else text(g.difficulty.toUpperCase(), W / 2, 42, 13, '#5a493a', 'center');
+    const maxIcons = 6;
+    const shown = Math.min(g.lives, maxIcons);
+    for (let i = 0; i < shown; i++) drawFrogIcon(W - 18 - i * 20, 42, 0.6);
+    if (g.lives > maxIcons) inkText(`+${g.lives - maxIcons}`, W - 18 - maxIcons * 20 - 2, 42, 13, INK, 'right', null, 0);
+    for (let i = 0; i < SEASON_KEYS.length; i++) {
+      const s = SEASON_KEYS[i];
+      const cx = W - 18 - (SEASON_KEYS.length - 1 - i) * 30, cy = 19;
+      drawSeasonChip(cx, cy, s, g.season === s, 12);
+      clickables.push({ x: cx - 15, y: 2, w: 30, h: 34, fn: () => changeSeason(g, s) });
+    }
+    return;
+  }
   inkText(`SCORE ${g.score}`, 22, 21, 24, INK, 'left', null, 0);
   text(`BEST ${Math.max(g.best, g.score)}`, 24, 44, 16, '#5a493a', 'left');
   inkText(`LEVEL ${g.level}`, W / 2, 21, 24, INK, 'center', null, 0);
@@ -1215,56 +1368,85 @@ function drawTitle() {
   const g = attract;
   const P = paletteOf(g);
   drawWorld(g, P);
-  const vg = ctx.createRadialGradient(W / 2, H / 2, 260, W / 2, H / 2, 760);
+  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(260, W * 0.3), W / 2, H / 2, 760);
   vg.addColorStop(0, 'rgba(25,18,35,0)'); vg.addColorStop(1, 'rgba(25,18,35,0.34)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-  const px = 300, py = 70, pw = 680, ph = 530;
+  const narrow = W < 900;
+  const px = narrow ? 10 : 300, py = narrow ? 36 : 70, pw = narrow ? W - 20 : 680, ph = narrow ? 648 : 530;
   rr(px + 6, py + 8, pw, ph, 30); ctx.fillStyle = 'rgba(25,18,35,0.28)'; ctx.fill();
   ctx.save();
   ctx.translate(px + pw / 2, py + ph / 2); ctx.rotate(-0.007); ctx.translate(-(px + pw / 2), -(py + ph / 2));
   rr(px, py, pw, ph, 30); inkFill(PAPER, 4.5);
   rr(px + 12, py + 12, pw - 24, ph - 24, 21); ctx.strokeStyle = PAPER_DARK; ctx.lineWidth = 3; ctx.stroke();
   ctx.restore();
-  ctx.save(); ctx.translate(W / 2, py + 74); ctx.rotate(-0.012);
-  inkText('Pondbound', 0, 0, 82, '#64d446', 'center', INK, 10);
+  ctx.save(); ctx.translate(W / 2, py + (narrow ? 66 : 74)); ctx.rotate(-0.012);
+  inkText('Pondbound', 0, 0, narrow ? 64 : 82, '#64d446', 'center', INK, narrow ? 8 : 10);
   ctx.restore();
-  text("A frog's four-season crossing", W / 2, py + 130, 23, '#5a493a', 'center');
+  text("A frog's four-season crossing", W / 2, py + (narrow ? 116 : 130), narrow ? 17 : 23, '#5a493a', 'center');
 
-  text('DIFFICULTY  —  ← →', W / 2, py + 172, 16, '#7a6650', 'center');
+  text(touchUI ? 'DIFFICULTY' : 'DIFFICULTY  —  ← →', W / 2, py + (narrow ? 158 : 172), narrow ? 14 : 16, '#7a6650', 'center');
   const diffs = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
-  const dbW = 156, dbGap = 14, dbTotal = diffs.length * dbW + (diffs.length - 1) * dbGap;
+  const innerW = pw - 40;
+  const dbGap = narrow ? 10 : 14;
+  const dbW = narrow ? Math.floor((innerW - dbGap * 2) / 3) : 156;
+  const dbH = narrow ? 48 : 44;
+  const dbTotal = diffs.length * dbW + (diffs.length - 1) * dbGap;
+  const diffY = py + (narrow ? 170 : 186);
   diffs.forEach((d, i) => {
     const x = W / 2 - dbTotal / 2 + i * (dbW + dbGap);
-    const y = py + 186;
+    const y = diffY;
     const on = titleDifficulty === d[0];
-    if (!on) { rr(x + 2, y + 3, dbW, 44, 14); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill(); }
-    rr(x, y, dbW, 44, 14); inkFill(on ? '#b6e88a' : '#fff8e6', on ? 3.5 : 2.5);
-    text(d[1], x + dbW / 2, y + 23, 22, INK, 'center');
-    clickables.push({ x, y, w: dbW, h: 44, fn: () => { titleDifficulty = d[0]; attract.difficulty = d[0]; sfxHop(); } });
+    if (!on) { rr(x + 2, y + 3, dbW, dbH, 14); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill(); }
+    rr(x, y, dbW, dbH, 14); inkFill(on ? '#b6e88a' : '#fff8e6', on ? 3.5 : 2.5);
+    text(d[1], x + dbW / 2, y + dbH / 2 + 1, narrow ? 20 : 22, INK, 'center');
+    clickables.push({ x, y, w: dbW, h: dbH, fn: () => { titleDifficulty = d[0]; attract.difficulty = d[0]; sfxHop(); } });
   });
 
-  text('SEASON  —  1–4', W / 2, py + 250, 16, '#7a6650', 'center');
   const seasonDefs = [['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']];
-  const sbW = 142, sbGap = 12, sbTotal = seasonDefs.length * sbW + (seasonDefs.length - 1) * sbGap;
-  seasonDefs.forEach((s) => {
-    const x = W / 2 - sbTotal / 2 + seasonDefs.indexOf(s) * (sbW + sbGap);
-    const y = py + 264;
-    const on = attract.season === s[0];
-    if (!on) { rr(x + 2, y + 3, sbW, 62, 16); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill(); }
-    rr(x, y, sbW, 62, 16); inkFill(on ? SEASON_CHIP[s[0]] : '#fff8e6', on ? 3.5 : 2.5);
-    drawSeasonChip(x + 30, y + 31, s[0], false, 17);
-    text(s[1], x + 50, y + 31, 20, INK, 'left');
-    clickables.push({ x, y, w: sbW, h: 62, fn: () => changeSeason(attract, s[0]) });
-  });
+  const seasonLabelY = diffY + dbH + (narrow ? 32 : 30);
+  text(touchUI ? 'SEASON' : 'SEASON  —  1–4', W / 2, seasonLabelY, narrow ? 14 : 16, '#7a6650', 'center');
+  let afterSeasonY;
+  if (narrow) {
+    const sbGap = 10, sbW = Math.floor((innerW - sbGap) / 2), sbH = 58, rowGap = 8;
+    seasonDefs.forEach((s, i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      const x = px + 20 + col * (sbW + sbGap);
+      const y = seasonLabelY + 14 + row * (sbH + rowGap);
+      const on = attract.season === s[0];
+      if (!on) { rr(x + 2, y + 3, sbW, sbH, 16); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill(); }
+      rr(x, y, sbW, sbH, 16); inkFill(on ? SEASON_CHIP[s[0]] : '#fff8e6', on ? 3.5 : 2.5);
+      drawSeasonChip(x + 32, y + sbH / 2, s[0], false, 16);
+      text(s[1], x + 54, y + sbH / 2 + 1, 19, INK, 'left');
+      clickables.push({ x, y, w: sbW, h: sbH, fn: () => changeSeason(attract, s[0]) });
+    });
+    afterSeasonY = seasonLabelY + 14 + 2 * sbH + rowGap;
+  } else {
+    const sbW = 142, sbGap = 12, sbTotal = seasonDefs.length * sbW + (seasonDefs.length - 1) * sbGap;
+    seasonDefs.forEach((s, i) => {
+      const x = W / 2 - sbTotal / 2 + i * (sbW + sbGap);
+      const y = seasonLabelY + 14;
+      const on = attract.season === s[0];
+      if (!on) { rr(x + 2, y + 3, sbW, 62, 16); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill(); }
+      rr(x, y, sbW, 62, 16); inkFill(on ? SEASON_CHIP[s[0]] : '#fff8e6', on ? 3.5 : 2.5);
+      drawSeasonChip(x + 30, y + 31, s[0], false, 17);
+      text(s[1], x + 50, y + 31, 20, INK, 'left');
+      clickables.push({ x, y, w: sbW, h: 62, fn: () => changeSeason(attract, s[0]) });
+    });
+    afterSeasonY = seasonLabelY + 14 + 62;
+  }
 
-  text(`Best score: ${loadBest()}`, W / 2, py + 360, 24, INK, 'center');
-  text('Arrows / WASD: hop one tile   ·   Enter: start', W / 2, py + 398, 18, '#5a493a', 'center');
-  text('1–4 or click a swatch: change season  ·  P: pause  ·  M: mute', W / 2, py + 424, 16, '#7a6650', 'center');
+  const bestY = narrow ? afterSeasonY + 44 : py + 360;
+  text(`Best score: ${loadBest()}`, W / 2, bestY, narrow ? 20 : 24, INK, 'center');
+  const hint1 = touchUI ? 'Swipe or use the pad: hop one tile' : 'Arrows / WASD: hop one tile   ·   Enter: start';
+  const hint2 = touchUI ? 'Season, pause and mute buttons appear in play' : '1–4 or click a swatch: change season  ·  P: pause  ·  M: mute';
+  text(hint1, W / 2, bestY + (narrow ? 32 : 38), narrow ? 15 : 18, '#5a493a', 'center');
+  text(hint2, W / 2, bestY + (narrow ? 54 : 64), narrow ? 13 : 16, '#7a6650', 'center');
 
-  const bw = 330, bh = 48, bx = W / 2 - bw / 2, by = py + 448;
+  const bw = narrow ? Math.min(320, pw - 56) : 330, bh = narrow ? 54 : 48, bx = W / 2 - bw / 2;
+  const by = narrow ? bestY + 74 : py + 448;
   rr(bx + 3, by + 4, bw, bh, 16); ctx.fillStyle = 'rgba(43,35,53,0.2)'; ctx.fill();
   rr(bx, by, bw, bh, 16); inkFill('#ffd45c', 3.5);
-  inkText('Start hopping  ·  Enter', W / 2, by + 25, 23, INK, 'center', null, 0);
+  inkText(touchUI ? 'Start hopping' : 'Start hopping  ·  Enter', W / 2, by + bh / 2 + 1, narrow ? 21 : 23, INK, 'center', null, 0);
   clickables.push({ x: bx, y: by, w: bw, h: bh, fn: () => { reset(); scene = 'play'; sfxCross(); } });
 }
 function drawPause() {
@@ -1272,28 +1454,49 @@ function drawPause() {
   drawWorld(g, paletteOf(g));
   drawHud(g);
   ctx.fillStyle = 'rgba(26,20,38,0.45)'; ctx.fillRect(0, 0, W, H);
-  const pw = 480, ph = 230, px = W / 2 - pw / 2, py = H / 2 - ph / 2;
+  const narrow = W < 900;
+  const pw = narrow ? Math.min(480, W - 24) : 480, ph = 244, px = W / 2 - pw / 2, py = H / 2 - ph / 2;
   rr(px + 5, py + 7, pw, ph, 24); ctx.fillStyle = 'rgba(20,14,30,0.3)'; ctx.fill();
   rr(px, py, pw, ph, 24); inkFill(PAPER, 4);
-  inkText('PAUSED', W / 2, py + 70, 54, INK, 'center', null, 0);
-  text('P / Esc: resume', W / 2, py + 136, 22, INK, 'center');
-  text('Arrows / WASD hop  ·  1–4 season  ·  M mute', W / 2, py + 176, 16, '#5a493a', 'center');
+  inkText('PAUSED', W / 2, py + 58, narrow ? 44 : 54, INK, 'center', null, 0);
+  const bw = narrow ? 160 : 180, bh = 52, gap = 14, total = bw * 2 + gap, by = py + 96;
+  const resumeX = W / 2 - total / 2, titleX = resumeX + bw + gap;
+  rr(resumeX + 3, by + 4, bw, bh, 15); ctx.fillStyle = 'rgba(43,35,53,0.2)'; ctx.fill();
+  rr(resumeX, by, bw, bh, 15); inkFill('#ffd45c', 3.2);
+  inkText('Resume', resumeX + bw / 2, by + bh / 2 + 1, 21, INK, 'center', null, 0);
+  clickables.push({ x: resumeX, y: by, w: bw, h: bh, fn: () => { scene = 'play'; sfxHop(); } });
+  rr(titleX + 2, by + 3, bw, bh, 15); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill();
+  rr(titleX, by, bw, bh, 15); inkFill('#fff8e6', 3);
+  inkText('Title', titleX + bw / 2, by + bh / 2 + 1, 21, INK, 'center', null, 0);
+  clickables.push({ x: titleX, y: by, w: bw, h: bh, fn: () => { goTitle(); sfxHop(); } });
+  text(touchUI ? 'Pause button below resumes too' : 'P / Esc: resume', W / 2, py + ph - 44, narrow ? 15 : 16, '#5a493a', 'center');
 }
 function drawOver() {
   const g = state;
   drawWorld(g, paletteOf(g));
   ctx.fillStyle = 'rgba(26,20,38,0.5)'; ctx.fillRect(0, 0, W, H);
-  const pw = 600, ph = 430, px = W / 2 - pw / 2, py = 140;
+  const narrow = W < 900;
+  const pw = narrow ? W - 24 : 600, ph = 440, px = W / 2 - pw / 2, py = (H - ph) / 2;
   rr(px + 6, py + 8, pw, ph, 28); ctx.fillStyle = 'rgba(20,14,30,0.3)'; ctx.fill();
   rr(px, py, pw, ph, 28); inkFill(PAPER, 4.5);
   rr(px + 12, py + 12, pw - 24, ph - 24, 20); ctx.strokeStyle = PAPER_DARK; ctx.lineWidth = 3; ctx.stroke();
-  inkText('GAME OVER', W / 2, py + 76, 62, '#e0604a', 'center', INK, 9);
-  text(`Score: ${g.score}`, W / 2, py + 154, 36, INK, 'center');
-  if (g.newBest) inkText('NEW BEST!', W / 2, py + 206, 30, '#d18a12', 'center', INK, 6);
-  else text(`Best: ${g.best}`, W / 2, py + 206, 24, '#5a493a', 'center');
-  text(`Crossed ${g.crossings} road${g.crossings === 1 ? '' : 's'}  ·  reached level ${g.level}`, W / 2, py + 254, 20, '#5a493a', 'center');
-  text('Enter / R: play again   ·   T: title', W / 2, py + 326, 21, INK, 'center');
-  text('Arrows / WASD: hop   ·   1–4: season', W / 2, py + 366, 17, '#7a6650', 'center');
+  inkText('GAME OVER', W / 2, py + 70, narrow ? 48 : 62, '#e0604a', 'center', INK, narrow ? 7 : 9);
+  text(`Score: ${g.score}`, W / 2, py + 142, 34, INK, 'center');
+  if (g.newBest) inkText('NEW BEST!', W / 2, py + 192, 28, '#d18a12', 'center', INK, 6);
+  else text(`Best: ${g.best}`, W / 2, py + 192, 23, '#5a493a', 'center');
+  text(`Crossed ${g.crossings} road${g.crossings === 1 ? '' : 's'}  ·  reached level ${g.level}`, W / 2, py + 236, narrow ? 16 : 20, '#5a493a', 'center');
+  const bw1 = narrow ? 190 : 210, bw2 = narrow ? 130 : 140, bh = 54, gap = 14, total = bw1 + bw2 + gap, by = py + 272;
+  const x1 = W / 2 - total / 2, x2 = x1 + bw1 + gap;
+  rr(x1 + 3, by + 4, bw1, bh, 16); ctx.fillStyle = 'rgba(43,35,53,0.2)'; ctx.fill();
+  rr(x1, by, bw1, bh, 16); inkFill('#ffd45c', 3.5);
+  inkText('Play again', x1 + bw1 / 2, by + bh / 2 + 1, 21, INK, 'center', null, 0);
+  clickables.push({ x: x1, y: by, w: bw1, h: bh, fn: () => { reset(); scene = 'play'; sfxCross(); } });
+  rr(x2 + 2, by + 3, bw2, bh, 16); ctx.fillStyle = 'rgba(43,35,53,0.14)'; ctx.fill();
+  rr(x2, by, bw2, bh, 16); inkFill('#fff8e6', 3);
+  inkText('Title', x2 + bw2 / 2, by + bh / 2 + 1, 21, INK, 'center', null, 0);
+  clickables.push({ x: x2, y: by, w: bw2, h: bh, fn: () => { goTitle(); sfxHop(); } });
+  text(touchUI ? 'Tap Play again to hop back in' : 'Enter / R: play again   ·   T: title', W / 2, py + 362, narrow ? 15 : 18, INK, 'center');
+  text(touchUI ? 'Season, pause and mute buttons return in play' : 'Arrows / WASD: hop   ·   1–4: season', W / 2, py + 392, narrow ? 14 : 16, '#7a6650', 'center');
 }
 function drawFigures() {
   clear('#fbf0d2');
@@ -1406,12 +1609,22 @@ function makeGrain() {
 }
 
 // ---- Loop: fixed step, frame time clamped ---------------------------------------------
+let lastSceneShown = null;
+function syncSceneUI() {
+  if (scene === lastSceneShown) return;
+  lastSceneShown = scene;
+  document.body.dataset.scene = scene;
+  const pb = document.getElementById('btnPause');
+  if (pb) pb.classList.toggle('is-paused', scene === 'pause');
+}
 function step() {
   if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
   scenes[scene].update(STEP); hit.clear();
+  syncSceneUI();
 }
 let last, acc = 0, ALPHA = 1;
 function drawFrame() {
+  syncSceneUI();
   clickables = [];
   scenes[scene].draw();
   if (grainPattern) {
@@ -1441,10 +1654,47 @@ window.game = {
   },
 };
 
+// ---- Touch controls (HTML buttons over the canvas) -------------------------------------
+function bindTouchControls() {
+  for (const b of document.querySelectorAll('#dpad [data-hop]')) {
+    const dir = b.dataset.hop;
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); startAudio();
+      if (scene === 'play' && state && !state.dead) queueDir(state, dir);
+      b.classList.add('down');
+    }, { passive: false });
+    const up = () => b.classList.remove('down');
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+  }
+  for (const b of document.querySelectorAll('#seasons [data-season]')) {
+    const s = b.dataset.season;
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); startAudio();
+      if (scene === 'play' && state) changeSeason(state, s);
+      else if (scene === 'title' && attract) changeSeason(attract, s);
+    }, { passive: false });
+  }
+  const pauseBtn = document.getElementById('btnPause');
+  pauseBtn.addEventListener('pointerdown', e => {
+    e.preventDefault(); startAudio();
+    if (scene === 'play') scene = 'pause';
+    else if (scene === 'pause') scene = 'play';
+    else if (scene === 'over') { reset(); scene = 'play'; }
+  }, { passive: false });
+  const muteBtn = document.getElementById('btnMute');
+  muteBtn.addEventListener('pointerdown', e => {
+    e.preventDefault(); startAudio(); setMuted(!muted);
+  }, { passive: false });
+  setMuted(muted);
+}
+
 makeGrain();
+fit();
 reset();
 attract = makeAttract();
+worldReady = true;
 scene = params.get('scene') || 'title';
+bindTouchControls();
 last = clock.now();
 if (params.get('manual') === '1') drawFrame();
 else { requestAnimationFrame(frame); setInterval(timer, 50); }
