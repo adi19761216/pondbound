@@ -1603,7 +1603,8 @@ function drawTitle() {
   vg.addColorStop(0, 'rgba(25,18,35,0)'); vg.addColorStop(1, 'rgba(25,18,35,0.34)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   const narrow = W < 900;
-  const px = narrow ? 10 : 300, py = narrow ? 36 : 70, pw = narrow ? W - 20 : 680, ph = narrow ? 648 : 530;
+  const pw = narrow ? W - 20 : 680, px = narrow ? 10 : (W - pw) / 2;
+  const py = narrow ? 36 : 70, ph = narrow ? 648 : 530;
   rr(px + 6, py + 8, pw, ph, 30); ctx.fillStyle = 'rgba(25,18,35,0.28)'; ctx.fill();
   ctx.save();
   ctx.translate(px + pw / 2, py + ph / 2); ctx.rotate(-0.007); ctx.translate(-(px + pw / 2), -(py + ph / 2));
