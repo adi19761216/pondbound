@@ -15,7 +15,7 @@
   #touch { position: fixed; inset: 0; z-index: 20; pointer-events: none; display: none; }
   body.touch #touch { display: block; }
   body.touch[data-scene="title"] #touch, body.touch[data-scene="over"] #touch, body.touch[data-scene="figures"] #touch { display: none; }
-  #dpad { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px); gap: 4px; pointer-events: none; }
+  #dpad { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px); gap: 4px; pointer-events: auto; touch-action: none; }
   #dpad .tbtn { width: 42px; height: 42px; }
   #dpad .up { grid-area: 1 / 2; } #dpad .left { grid-area: 2 / 1; } #dpad .right { grid-area: 2 / 3; } #dpad .down { grid-area: 3 / 2; }
   #touchRight { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
@@ -216,6 +216,16 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => down.delete(e.code));
 const SWIPE_MIN = 22; // CSS pixels before a drag counts as a swipe
 let swipe = null;
+const padHeld = { id: null, dir: null, wait: 0 };
+function setPadHighlight(dir) {
+  for (const b of document.querySelectorAll('#dpad [data-hop]')) {
+    b.classList.toggle('down', b.dataset.hop === dir);
+  }
+}
+function clearPadHeld() {
+  padHeld.id = null; padHeld.dir = null; padHeld.wait = 0;
+  setPadHighlight(null);
+}
 addEventListener('pointerdown', e => {
   startAudio();
   if (e.pointerType === 'touch') enableTouch();
@@ -247,7 +257,7 @@ addEventListener('pointermove', e => {
 function endSwipe(e) { if (swipe && e.pointerId === swipe.id) swipe = null; }
 addEventListener('pointerup', endSwipe);
 addEventListener('pointercancel', endSwipe);
-addEventListener('blur', () => { down.clear(); swipe = null; });
+addEventListener('blur', () => { down.clear(); swipe = null; clearPadHeld(); });
 addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && scene === 'play') scene = 'pause';
@@ -1542,6 +1552,13 @@ function updatePlay(dt) {
   else if (pressed('ArrowLeft') || pressed('KeyA')) dir = 'left';
   else if (pressed('ArrowRight') || pressed('KeyD')) dir = 'right';
   if (dir) queueDir(g, dir);
+  if (padHeld.dir && !g.dead) {
+    padHeld.wait -= dt;
+    if (padHeld.wait <= 0) {
+      queueDir(g, padHeld.dir);
+      padHeld.wait = Math.max(0.05, tune.holdRepeat);
+    }
+  }
   updateFade(g, dt);
   updateWeather(g, dt);
   updateTraffic(g, dt);
@@ -1616,6 +1633,7 @@ function syncSceneUI() {
   document.body.dataset.scene = scene;
   const pb = document.getElementById('btnPause');
   if (pb) pb.classList.toggle('is-paused', scene === 'pause');
+  if (scene !== 'play') clearPadHeld();
 }
 function step() {
   if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
@@ -1656,16 +1674,46 @@ window.game = {
 
 // ---- Touch controls (HTML buttons over the canvas) -------------------------------------
 function bindTouchControls() {
-  for (const b of document.querySelectorAll('#dpad [data-hop]')) {
-    const dir = b.dataset.hop;
-    b.addEventListener('pointerdown', e => {
-      e.preventDefault(); startAudio();
-      if (scene === 'play' && state && !state.dead) queueDir(state, dir);
-      b.classList.add('down');
-    }, { passive: false });
-    const up = () => b.classList.remove('down');
-    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+  // D-pad works as a joystick: press a direction to hop, hold it to keep hopping,
+  // and slide the thumb to another direction to steer without lifting.
+  const dpad = document.getElementById('dpad');
+  function padDirAt(e) {
+    const r = dpad.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2);
+    const dy = e.clientY - (r.top + r.height / 2);
+    const dead = Math.max(8, r.width * 0.1);
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < dead) return null;
+    return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
   }
+  function padFire(dir) {
+    if (scene === 'play' && state && !state.dead) queueDir(state, dir);
+  }
+  dpad.addEventListener('pointerdown', e => {
+    e.preventDefault(); startAudio();
+    if (padHeld.id !== null) return;
+    const dir = padDirAt(e);
+    padHeld.id = e.pointerId;
+    padHeld.dir = dir;
+    padHeld.wait = Math.max(0.05, tune.holdRepeat);
+    setPadHighlight(dir);
+    if (dir) padFire(dir);
+  }, { passive: false });
+  addEventListener('pointermove', e => {
+    if (padHeld.id === null || e.pointerId !== padHeld.id) return;
+    e.preventDefault();
+    const dir = padDirAt(e);
+    if (dir === padHeld.dir) return;
+    padHeld.dir = dir;
+    padHeld.wait = Math.max(0.05, tune.holdRepeat);
+    setPadHighlight(dir);
+    if (dir) padFire(dir);
+  }, { passive: false });
+  const endPad = e => {
+    if (padHeld.id === null || (e && e.pointerId !== padHeld.id)) return;
+    clearPadHeld();
+  };
+  addEventListener('pointerup', endPad);
+  addEventListener('pointercancel', endPad);
   for (const b of document.querySelectorAll('#seasons [data-season]')) {
     const s = b.dataset.season;
     b.addEventListener('pointerdown', e => {

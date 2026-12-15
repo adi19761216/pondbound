@@ -6,12 +6,13 @@ make ma 2D game of frog jumping across the multiline roads. There should be few 
 "make choises to make it a good game that looks awesome" — all questions: you pick (usual defaults).
 
 After play: make this game be playable on mobile devices
+After play: yes- do it — hold an on-screen arrow to keep hopping, and slide between arrows to steer smoothly like a joystick
 
 **Pitch:** Hop one brave frog across two-way lanes of chunky traffic through a living four-season diorama — every crossing is a score, every season repaints the world beneath your feet. *(provisional)*
 
 **Genre:** arcade-classic — lane-crossing score chase *(inferred (strong))*
 
-**Controls:** Arrow keys or WASD hop one tile at a time; a hop pressed a moment early is remembered. Keys 1–4 switch season, P pauses. On touch screens, swipe anywhere or use the on-screen pad to hop, and tap the season, pause and mute buttons. *(guessed)*
+**Controls:** Arrow keys or WASD hop one tile at a time; a hop pressed a moment early is remembered. Keys 1–4 switch season, P pauses. On touch screens, swipe anywhere or use the on-screen pad to hop; hold an arrow to keep hopping (every holdRepeat seconds) and slide across the pad to steer between directions without lifting. Tap the season, pause and mute buttons. *(guessed)*
 
 **Question:** Is hopping a frog across rising two-way traffic, with a living four-season world you can repaint at any moment, fun enough to hold a player for several minutes straight? *(guessed)*
 
@@ -47,7 +48,7 @@ Nothing harms the frog in the first lane; the real first trouble arrives around 
 - [x] Four seasons — winter, spring, summer, autumn — switchable on the title screen and at any moment during play (keys 1–4 + on-screen swatches), repainting palette, props and weather with a smooth crossfade
 - [x] Lives and game over: frog-icon lives, brief safe moment after respawn, extra life at a score threshold, one-key restart, best score saved and called out on game over
 - [x] Score and escalation: close-call bonus pops, combo multiplier, level number on screen, crossings faster and busier with new lane patterns under a fair speed cap
-- [x] Mobile play: swipe and on-screen pad to hop, tappable season/pause/mute/play-again/resume buttons, responsive portrait layout that narrows the road to fit the phone, touch-sized controls and safe-area insets
+- [x] Mobile play: swipe and on-screen pad to hop (pad acts as a joystick — hold to repeat hops at holdRepeat cadence, slide to steer), tappable season/pause/mute/play-again/resume buttons, responsive portrait layout that narrows the road to fit the phone, touch-sized controls and safe-area insets
 
 ## Your systems
 - difficulty levels · in the slice *(guessed)*
